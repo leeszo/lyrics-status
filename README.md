@@ -41,13 +41,13 @@ servida em `http://localhost`, uma **allowlist de fontes de mídia** e uma
 
 <div align="center">
 
-| Ajustes | Loja de temas |
+| Ajustes (tema Gojo) | Loja de temas (tema Akame) |
 | --- | --- |
-| ![Ajustes do Lyrics Status](docs/screenshots/ajustes.webp) | ![Loja de temas do Lyrics Status](docs/screenshots/loja.webp) |
+| ![Ajustes do Lyrics Status com o tema Gojo](docs/screenshots/ajustes.webp) | ![Loja de temas do Lyrics Status com o tema Akame](docs/screenshots/loja.webp) |
 
-**Página "Saiba mais" de um tema**
+**Página "Saiba mais" do tema Toji Fushiguro**
 
-![Página de detalhes do tema](docs/screenshots/tema.webp)
+![Página de detalhes do tema Toji Fushiguro](docs/screenshots/tema.webp)
 
 </div>
 

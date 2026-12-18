@@ -37,6 +37,7 @@ const DEFAULT_PREFERENCES = {
   panelOpacity: 78,
   accent: '',
   customBg: '',
+  startInBackground: false,
 };
 
 const HEX_RE = /^#[0-9a-f]{6}$/i;
@@ -64,10 +65,14 @@ export function sanitizePreferences(raw) {
       DATA_IMG_RE.test(src.customBg)
         ? src.customBg
         : '',
+    startInBackground:
+      typeof src.startInBackground === 'boolean'
+        ? src.startInBackground
+        : DEFAULT_PREFERENCES.startInBackground,
   };
 }
 
-function getPreferences() {
+export function getPreferences() {
   return sanitizePreferences(getConfig().preferences);
 }
 
@@ -1074,6 +1079,33 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
     .log-line.warn .log-text { color: #f5c76b; }
     .log-line.error .log-text { color: #ff9aa0; }
     .log-empty { color: var(--dim); font-style: italic; }
+
+    /* ── Segundo plano, sair e tela de encerramento ─────────────────────── */
+    .side-foot > button { width: 100%; }
+    .side-foot button.danger { margin-top: -2px; }
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 60;
+      display: grid; place-items: center;
+      padding: 20px;
+      background: rgba(3, 5, 9, .74);
+      backdrop-filter: blur(10px) saturate(130%);
+    }
+    .modal-backdrop[hidden] { display: none; }
+    .modal.panel {
+      width: min(450px, 100%);
+      margin: 0;
+      padding: 22px 22px 20px;
+      border-radius: 20px;
+      animation: fade .18s ease;
+    }
+    .modal.panel .panel-title { margin-bottom: 12px; }
+    .modal p { margin: 0; font-size: 13px; line-height: 1.68; color: #c6cedb; }
+    .modal-actions { justify-content: flex-end; margin-top: 18px; }
+    .ended-screen { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+    .ended-card { width: min(470px, 100%); margin: 0; padding: 38px 30px; text-align: center; }
+    .ended-card .brand-art { margin: 0 auto 16px; }
+    .ended-card h1 { font-size: 23px; font-weight: 800; letter-spacing: -.5px; }
+    .ended-card p { margin-top: 10px; font-size: 13px; line-height: 1.68; color: #c6cedb; }
   </style>
 </head>
 <body>
@@ -1116,10 +1148,11 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
       </nav>
 
       <div class="side-foot">
-        <div class="side-status"><span class="dot-live"></span> Letras em tempo real no status</div>
+        <div class="side-status"><span class="dot-live"></span> <span id="side-status-text">Letras em tempo real no status</span></div>
         <button class="cta" id="finish-btn" type="button" onclick="finish()">Concluir e iniciar o app</button>
         <div class="flash" id="finish-error"></div>
-        <div class="side-hint">Pode fechar esta aba depois; o app continua no terminal.</div>
+        <div class="side-hint">Fechar esta janela deixa o app em segundo plano no ícone da bandeja. Para encerrar de verdade, use “Sair do app”.</div>
+        <button class="danger small" id="quit-btn" type="button" onclick="openQuitModal()">Sair do app</button>
       </div>
     </aside>
 
@@ -1198,6 +1231,14 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
                     <span class="opt-hint" id="custom-bg-name">Nenhum fundo personalizado</span>
                   </div>
                   <div class="opt-hint">Reduzimos para até 1600px e salvamos só no seu computador.</div>
+                </div>
+
+                <div class="opt">
+                  <div class="opt-head">
+                    <span class="opt-label">Iniciar em segundo plano</span>
+                    <label class="switch" title="Abrir só o console ao iniciar"><input type="checkbox" id="opt-background"><span class="track"></span></label>
+                  </div>
+                  <div class="opt-hint">Sem abrir esta janela ao iniciar; o ícone da bandeja e o .exe abrem de novo quando quiser.</div>
                 </div>
               </div>
 
@@ -1370,6 +1411,18 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
     </main>
   </div>
 
+  <div class="modal-backdrop" id="quit-modal" role="dialog" aria-modal="true" aria-labelledby="quit-title" hidden>
+    <div class="modal panel">
+      <div class="panel-title" id="quit-title">Sair do Lyrics Status</div>
+      <p>O monitoramento, a janela e o status no Discord vão parar. Se quiser só esconder o app, feche esta janela — ele continua em segundo plano.</p>
+      <div class="row modal-actions">
+        <button class="ghost small" type="button" onclick="closeQuitModal()">Cancelar</button>
+        <button class="danger small" type="button" id="quit-confirm" onclick="quitApp()">Sair do app</button>
+      </div>
+      <div class="flash" id="quit-error"></div>
+    </div>
+  </div>
+
   <script>
     const THEME_META = ${THEME_CLIENT_META};
     const FEATURED_THEME_IDS = ${JSON.stringify(FEATURED_THEME_IDS)};
@@ -1381,6 +1434,7 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
       panelOpacity: 78,
       accent: '',
       customBg: '',
+      startInBackground: false,
     };
     const PANES = ['appearance', 'token', 'sources', 'players', 'logs', 'suggestions', 'help'];
 
@@ -1594,10 +1648,12 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
       const dim = document.getElementById('opt-dim');
       const panel = document.getElementById('opt-panel');
       const accent = document.getElementById('opt-accent');
+      const background = document.getElementById('opt-background');
       if (bg) bg.checked = !!p.background;
       if (blur) blur.value = p.bgBlur;
       if (dim) dim.value = p.bgDim;
       if (panel) panel.value = p.panelOpacity;
+      if (background) background.checked = !!p.startInBackground;
       if (document.getElementById('val-blur')) document.getElementById('val-blur').textContent = p.bgBlur + ' px';
       if (document.getElementById('val-dim')) document.getElementById('val-dim').textContent = p.bgDim + '%';
       if (document.getElementById('val-panel')) document.getElementById('val-panel').textContent = p.panelOpacity + '%';
@@ -2059,22 +2115,105 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
 
     async function finish() {
       const btn = document.getElementById('finish-btn');
+      if (!btn || btn.disabled) return;
       btn.disabled = true;
       btn.textContent = 'Iniciando…';
-      const data = await api('/api/finish', {});
+      let data;
+      try {
+        data = await api('/api/finish', {});
+      } catch (e) {
+        data = { ok: false, error: 'Não foi possível falar com o app agora.' };
+      }
+      btn.disabled = false;
       if (data.ok) {
-        document.querySelector('.content').innerHTML =
-          '<section class="pane active"><div class="panel" style="text-align:center;padding:52px 26px;margin-top:12px">' +
-            '<div class="brand-art done-art"><svg class="done-check" aria-hidden="true"><use href="#i-check"></use></svg></div>' +
-            '<h1 style="font-size:22px;font-weight:800">Tudo pronto</h1>' +
-            '<p class="pane-head" style="padding:10px 0 0;margin:0;color:var(--muted);font-size:13px">O app está monitorando as fontes habilitadas.<br>Pode fechar esta aba.</p>' +
-          '</div></section>';
+        btn.textContent = 'App em execução';
+        flash(
+          'finish-error',
+          'Tudo certo: o app está monitorando e continua aberto. Pode usar as abas ou fechar a janela para deixar em segundo plano.',
+          false
+        );
+        const status = document.getElementById('side-status-text');
+        if (status) status.textContent = 'Em execução · letras no status';
       } else {
-        btn.disabled = false;
         btn.textContent = 'Concluir e iniciar o app';
         flash('finish-error', data.error || 'Falha ao concluir.', true);
       }
     }
+
+    // ── Sair do app / segundo plano ───────────────────────────────────────────
+
+    let appEnded = false;
+
+    function openQuitModal() {
+      const modal = document.getElementById('quit-modal');
+      if (!modal) return;
+      flash('quit-error', '');
+      modal.hidden = false;
+      const cancel = modal.querySelector('.ghost');
+      if (cancel) cancel.focus();
+    }
+
+    function closeQuitModal() {
+      const modal = document.getElementById('quit-modal');
+      if (modal) modal.hidden = true;
+    }
+
+    function showEndedScreen(title, message) {
+      if (appEnded) return;
+      appEnded = true;
+      document.body.innerHTML =
+        '<div class="ended-screen"><div class="panel ended-card">' +
+          '<div class="brand-art"><svg class="brand-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l10-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/></svg></div>' +
+          '<h1>' + esc(title) + '</h1>' +
+          '<p>' + esc(message) + '</p>' +
+        '</div></div>';
+    }
+
+    async function quitApp() {
+      const btn = document.getElementById('quit-confirm');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Encerrando…';
+      }
+      let data;
+      try {
+        data = await api('/api/quit', {});
+      } catch (e) {
+        data = { ok: false, error: 'Não foi possível encerrar o app agora.' };
+      }
+      if (data && data.ok) {
+        showEndedScreen('Lyrics Status encerrado', 'O status no Discord foi limpo e o monitoramento parou. Pode fechar esta janela.');
+        return;
+      }
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Sair do app';
+      }
+      flash('quit-error', (data && data.error) || 'Não foi possível encerrar o app agora.', true);
+    }
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeQuitModal();
+    });
+    const quitModal = document.getElementById('quit-modal');
+    if (quitModal) {
+      quitModal.addEventListener('click', function (e) {
+        if (e.target === quitModal) closeQuitModal();
+      });
+    }
+
+    // If the app is closed from the tray or console, the window notices and
+    // shows a friendly goodbye instead of a browser error page.
+    setInterval(function () {
+      if (appEnded) return;
+      fetch('/api/health', { cache: 'no-store' })
+        .then(function (res) {
+          if (!res.ok) throw new Error('down');
+        })
+        .catch(function () {
+          showEndedScreen('App encerrado', 'O Lyrics Status foi fechado. Pode fechar esta janela.');
+        });
+    }, 2500);
 
     function bindRange(id, key, labelId, format) {
       const el = document.getElementById(id);
@@ -2095,6 +2234,19 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
         bg.addEventListener('change', function () {
           applyPrefs({ background: bg.checked });
           persistPrefs({ background: bg.checked }, true);
+        });
+      }
+      const startBg = document.getElementById('opt-background');
+      if (startBg) {
+        startBg.addEventListener('change', function () {
+          applyPrefs({ startInBackground: startBg.checked });
+          persistPrefs({ startInBackground: startBg.checked }, true);
+          flash(
+            'appearance-msg',
+            startBg.checked
+              ? 'O app vai iniciar em segundo plano da próxima vez.'
+              : 'O app vai abrir a janela junto com o console da próxima vez.'
+          );
         });
       }
       bindRange('opt-blur', 'bgBlur', 'val-blur', function (v) { return v + ' px'; });
@@ -2159,7 +2311,6 @@ export { SETUP_HTML };
 
 // ── Setup server ──────────────────────────────────────────────────────────────
 
-const SETTINGS_TIMEOUT_MS = 15 * 60_000;
 const DEFAULT_PORT = 6768;
 
 // Decode the embedded WebP backgrounds once so /theme-bg/<id>.webp is fast and
@@ -2262,32 +2413,86 @@ function openBrowser(url) {
   }
 }
 
+let activeSettingsServer = null;
+let settingsServerPromise = null;
+
+export function getSettingsServer() {
+  return activeSettingsServer;
+}
+
+/** Stop the Settings/API server (used when the user quits the app). */
+export function closeSettingsServer() {
+  const active = activeSettingsServer;
+  activeSettingsServer = null;
+  settingsServerPromise = null;
+  if (!active) return;
+  try {
+    active.resolveWaiters();
+  } catch {}
+  try {
+    active.server.close();
+  } catch {}
+}
+
 /**
- * Opens the Settings page and resolves once the user hits "Concluir"
- * (or the 15-minute safety timeout fires so the app never hangs).
+ * Starts the persistent Settings/API server once per process. The server stays
+ * alive while the app runs — clicking "Concluir e iniciar o app" never shuts it
+ * down, so the window remains usable and can be reopened from the tray or by
+ * launching the exe again.
  *
- * With `{ companion: true }` the server stays alive and `/api/finish` does not
- * shut it down: it is used when the Settings window opens alongside the
- * already-running monitor (console), so the window keeps working while the
- * app runs.
+ * Options:
+ *   open     – open the app window as soon as the server is listening.
+ *   onFinish – called after a valid /api/finish.
+ *   onQuit   – called after /api/quit (used by the UI/tray to shut down).
  */
-export function runSetup(options = {}) {
-  const companion = !!options.companion;
-  return new Promise((resolve) => {
+export function startSettingsServer(options = {}) {
+  if (activeSettingsServer) {
+    if (options.open) activeSettingsServer.openWindow();
+    return Promise.resolve(activeSettingsServer);
+  }
+  if (settingsServerPromise) {
+    return settingsServerPromise.then((controller) => {
+      if (options.open) controller.openWindow();
+      return controller;
+    });
+  }
+
+  settingsServerPromise = new Promise((resolve, reject) => {
     const app = express();
     // Custom background images are sent as data URLs from the settings page.
     app.use(express.json({ limit: '3mb' }));
 
-    let closed = false;
-    let server;
-    let timeoutId = null;
+    let httpServer = null;
+    const finishWaiters = new Set();
 
-    const finish = () => {
-      if (closed) return;
-      closed = true;
-      if (timeoutId) clearTimeout(timeoutId);
-      resolve(getToken());
-      if (!companion) setTimeout(() => { try { server.close(); } catch {} }, 400);
+    const controller = {
+      url: '',
+      port: 0,
+      server: null,
+      isRunning() {
+        return activeSettingsServer === controller && !!httpServer;
+      },
+      openWindow() {
+        if (controller.url) openBrowser(controller.url);
+      },
+      waitForFinish() {
+        return new Promise((res) => finishWaiters.add(res));
+      },
+      resolveWaiters() {
+        const token = getToken();
+        for (const waiter of finishWaiters) waiter(token);
+        finishWaiters.clear();
+      },
+      close() {
+        if (activeSettingsServer === controller) {
+          activeSettingsServer = null;
+          settingsServerPromise = null;
+        }
+        try {
+          httpServer?.close();
+        } catch {}
+        controller.resolveWaiters();
+      },
     };
 
     app.get('/', (_req, res) => res.send(SETUP_HTML));
@@ -2341,6 +2546,25 @@ export function runSetup(options = {}) {
     });
 
     app.get('/api/state', (_req, res) => res.json(buildStatePayload()));
+
+    // ── Lifecycle: health, reopen window, quit ───────────────────────────────
+    app.get('/api/health', (_req, res) =>
+      res.json({ ok: true, app: 'lyrics-status', pid: process.pid })
+    );
+
+    app.post('/api/open-window', (_req, res) => {
+      res.json({ ok: true });
+      setTimeout(() => controller.openWindow(), 30);
+    });
+
+    app.post('/api/quit', (_req, res) => {
+      res.json({ ok: true });
+      setTimeout(() => {
+        try {
+          if (typeof options.onQuit === 'function') options.onQuit();
+        } catch {}
+      }, 120);
+    });
 
     // ── In-app console (Settings → Logs) ─────────────────────────────────────
     app.get('/api/logs', (_req, res) => res.json({ ok: true, logs: getLogs() }));
@@ -2431,6 +2655,14 @@ export function runSetup(options = {}) {
       }
 
       saveToken(token.trim());
+      // A saved valid token is enough to resume a monitor paused by 401; the
+      // explicit "Concluir" button still validates sources and shows feedback.
+      controller.resolveWaiters();
+      if (typeof options.onFinish === 'function') {
+        try {
+          options.onFinish(getToken());
+        } catch {}
+      }
       return res.json({ ok: true });
     });
 
@@ -2514,31 +2746,32 @@ export function runSetup(options = {}) {
         return res.json({ ok: false, error: 'Ligue pelo menos uma fonte de mídia para o app saber o que transmitir.' });
       }
       res.json({ ok: true });
-      if (!companion) finish();
+      controller.resolveWaiters();
+      if (typeof options.onFinish === 'function') {
+        try {
+          options.onFinish(getToken());
+        } catch {}
+      }
     });
 
     startServer(app)
       .then((started) => {
-        server = started;
-        const { port } = server.address();
-        const url = formatUrl(port);
-        console.log(`[Setup] Ajustes em ${url}`);
-        openBrowser(url);
+        httpServer = started;
+        controller.server = started;
+        const { port } = started.address();
+        controller.port = port;
+        controller.url = formatUrl(port);
+        activeSettingsServer = controller;
+        console.log(`[Setup] Ajustes em ${controller.url}`);
+        if (options.open) controller.openWindow();
+        resolve(controller);
       })
       .catch((err) => {
+        settingsServerPromise = null;
         console.error('[Setup] Server error:', err.message);
-        finish();
+        reject(err);
       });
-
-    // Safety net: a user who closes the tab without clicking must not wedge the
-    // process in a setup promise forever. Companion windows stay open as long
-    // as the app is running, so no timeout there.
-    if (!companion) {
-      timeoutId = setTimeout(() => {
-        console.warn('[Setup] Tempo esgotado esperando o navegador — seguindo com a config atual.');
-        finish();
-      }, SETTINGS_TIMEOUT_MS);
-      timeoutId.unref?.();
-    }
   });
+
+  return settingsServerPromise;
 }

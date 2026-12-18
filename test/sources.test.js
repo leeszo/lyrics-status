@@ -94,3 +94,12 @@ test('match inválido é sanitizado (maiúsculas, duplicatas, curto demais)', ()
   assert.equal(sources.isSourceEnabled('vlc.exe'), true);
   sources.removeSource(added.id);
 });
+test('lista de fontes vazia volta ao padrão (Spotify) em vez de ficar sem monitorar', async () => {
+  const { updateConfig } = await import('../src/config.js');
+  updateConfig({ sources: [] });
+  const list = sources.getSources();
+  assert.equal(list.length, 1);
+  assert.equal(list[0].id, 'spotify');
+  assert.equal(list[0].enabled, true);
+  assert.equal(sources.getEnabledSources().length, 1);
+});

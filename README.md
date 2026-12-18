@@ -91,24 +91,40 @@ servida em `http://localhost`, uma **allowlist de fontes de mídia** e uma
    uma porta livre). Em navegadores Chromium (Chrome, Edge, Brave, Vivaldi,
    Opera) a página abre em uma janela própria, sem barra de endereço.
 3. Na aba **Token**, cole seu token do Discord, salve e clique em
-   **Concluir e iniciar o app**.
+   **Concluir e iniciar o app**. O monitoramento começa na hora e a janela
+   continua utilizável — clicar não fecha nem reinicia o app.
 4. (Opcional) Escolha um tema na aba **Aparência** ou na loja de temas.
 5. Dê play no Spotify e a letra aparece no status do Discord.
 
-O app fica rodando em uma janela de console; pode minimizar (fechar o console
-encerra o app). Nas próximas vezes, com o token já salvo, o `.exe` abre a
-**janela do app junto com o console** e já começa a monitorar na hora — fechar a
-janela do app não para o monitoramento, só fechar o console.
+Com o token já salvo, as próximas execuções abrem a **janela do app junto com o
+console** e já começam a monitorar. O app foi feito para ficar em segundo plano:
+fechar a janela do app **não** para o monitoramento nem encerra o processo — ele
+continua rodando com o ícone do Lyrics Status na bandeja do Windows. Para abrir a
+janela de novo, clique no ícone da bandeja (ou dê dois cliques no `.exe`, que
+reaproveita a instância já aberta em vez de duplicar).
 
-**Para abrir só os Ajustes de novo depois:**
+**Para encerrar de verdade:** use **Sair do app** no rodapé dos Ajustes (com
+confirmação), **Sair do Lyrics Status** no menu do ícone da bandeja, ou feche o
+console. Ao sair, o status no Discord é limpo e o monitoramento para.
+
+**Para abrir os Ajustes de novo depois:**
 
 ```powershell
 lyrics-status.exe --settings
 ```
 
-> Para iniciar sem abrir a janela do app (apenas o console com os logs), use
-> `lyrics-status.exe --no-window` ou defina `LYRICS_STATUS_NO_WINDOW=1`. Mantenha
-> apenas uma instância aberta.
+**Para encerrar pelo terminal:**
+
+```powershell
+lyrics-status.exe --quit
+```
+
+> Para iniciar direto em segundo plano, sem abrir a janela, ative **Iniciar em
+> segundo plano** em **Aparência → Opções avançadas**, ou use
+> `lyrics-status.exe --background` / `--no-window` (ou
+> `LYRICS_STATUS_NO_WINDOW=1`). O `.exe` e o ícone da bandeja abrem a janela
+> quando você quiser. O app roda em instância única; `--no-tray` ou
+> `LYRICS_STATUS_NO_TRAY=1` desativam o ícone da bandeja.
 
 > **Aviso do Windows:** o executável não tem assinatura digital, então o
 > SmartScreen pode pedir confirmação. Clique em **Mais informações** e depois
@@ -387,8 +403,23 @@ da música e do artista.
 
 **O `.exe` abre a janela do app e o console juntos?**
 Sim. Com o token salvo, ele abre a janela dos Ajustes em modo app junto com o
-console de logs e já começa a monitorar. Se quiser só o console, use
-`--no-window` (ou `LYRICS_STATUS_NO_WINDOW=1`).
+console de logs e já começa a monitorar. Se quiser iniciar sem a janela, use
+`--background` / `--no-window` (ou `LYRICS_STATUS_NO_WINDOW=1`), ou ligue
+**Iniciar em segundo plano** em Aparência.
+
+**Fechei a janela e o app continua rodando. Como encerro?**
+É o comportamento esperado: fechar a janela só esconde o app, que segue
+monitorando em segundo plano. Escolha **Sair do app** nos Ajustes, **Sair do
+Lyrics Status** no menu do ícone da bandeja, ou rode `lyrics-status.exe --quit`.
+
+**Cliquei em “Concluir e iniciar o app” e nada fechou. É normal?**
+Sim. O botão salva a configuração, inicia o monitoramento e mantém a janela
+aberta para você continuar mexendo nas abas. Ele não derruba o servidor nem a
+interface.
+
+**Abri o `.exe` de novo e não apareceu outra janela. Por quê?**
+O app roda em instância única: uma segunda execução só reabre a janela da
+instância que já está em segundo plano, sem duplicar o monitoramento.
 
 **Como resetar o token?**
 Apague `%APPDATA%\lyrics-status\config.json` e abra o app de novo, ou rode com

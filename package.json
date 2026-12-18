@@ -1,6 +1,6 @@
 {
   "name": "lyrics-status",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "Letras do Spotify em tempo real no status do Discord, com Ajustes em PT-BR e loja de temas.",
   "type": "module",
   "main": "src/index.js",

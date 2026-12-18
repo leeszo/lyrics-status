@@ -5,8 +5,23 @@ import { setCustomStatus, clearCustomStatus, onUnauthorized } from './status.js'
 import { LyricScheduler } from './scheduler.js';
 import { getToken, clearToken } from './config.js';
 import { getEnabledSources } from './sources.js';
-import { runSetup } from './setup.js';
+import {
+  startSettingsServer,
+  closeSettingsServer,
+  getPreferences,
+} from './setup.js';
 import { installConsoleCapture } from './logs.js';
+import {
+  createInstanceLock,
+  readInstanceFile,
+  writeInstanceFile,
+  clearInstanceFile,
+  isProcessAlive,
+  waitForInstance,
+  probeInstance,
+  requestInstance,
+} from './instance.js';
+import { startTray } from './tray.js';
 
 const POLL_INTERVAL_MS = 1_000;
 const SEEK_THRESHOLD_MS = 3_000;
@@ -128,6 +143,7 @@ async function poll() {
 // ── Entry point ───────────────────────────────────────────────────────────────
 
 let pollInterval = null;
+let awaitingNewToken = false;
 
 function resetState() {
   currentTrackId = null;
@@ -151,61 +167,214 @@ function logEnabledSources() {
   console.log(`   Fontes habilitadas: ${labels || '(nenhuma — abra Ajustes)'}`);
 }
 
+let shuttingDown = false;
+
+function shutdown(code = 0) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  if (pollInterval) {
+    clearInterval(pollInterval);
+    pollInterval = null;
+  }
+  stopScheduler();
+  try {
+    clearCustomStatus();
+  } catch {}
+  try {
+    closeSettingsServer();
+  } catch {}
+  try {
+    clearInstanceFile(process.pid);
+  } catch {}
+  // Give the queued "clear status" request a moment to leave.
+  setTimeout(() => process.exit(code), 450);
+}
+
+/**
+ * Reuse the instance described by `info`: reopen its window, ask it to quit,
+ * or restart it for --reset. Returns true when this launch is done (the other
+ * instance handled it) and false when a new instance should start.
+ */
+async function tryReuseInstance(info, opts) {
+  if (!info) return false;
+  const ready = info.url && !info.starting ? info : await waitForInstance(info);
+  const alive = ready
+    ? ready.health || (ready.url ? await probeInstance(ready) : null)
+    : null;
+
+  if (!alive) {
+    if (ready && ready.starting && isProcessAlive(ready.pid)) {
+      console.log('[App] Lyrics Status já está iniciando — aguarde a janela abrir.');
+      return true;
+    }
+    return false;
+  }
+
+  if (opts.quitOnly) {
+    await requestInstance(ready, '/api/quit');
+    console.log('[App] Lyrics Status encerrado.');
+    return true;
+  }
+
+  if (opts.resetRequested) {
+    await requestInstance(ready, '/api/quit');
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    clearInstanceFile(ready.pid);
+    return false;
+  }
+
+  if (opts.openOnly || opts.openSettings || !opts.noWindow) {
+    await requestInstance(ready, '/api/open-window');
+    console.log(`[App] Lyrics Status já está rodando — janela aberta em ${ready.url}`);
+  } else {
+    console.log('[App] Lyrics Status já está rodando em segundo plano.');
+  }
+  return true;
+}
+
 async function main() {
+  const openSettings = process.argv.includes('--settings');
+  const openOnly = process.argv.includes('--open');
+  const quitOnly = process.argv.includes('--quit');
+  const resetRequested = process.argv.includes('--reset');
+  const noWindow =
+    process.argv.includes('--no-window') ||
+    process.argv.includes('--background') ||
+    process.env.LYRICS_STATUS_NO_WINDOW === '1';
+
+  // ── Already running? Reopen its window, or ask it to quit ────────────────
+  const reuse = { quitOnly, resetRequested, openOnly, openSettings, noWindow };
+  const existing = readInstanceFile();
+  if (await tryReuseInstance(existing, reuse)) return;
+  if (existing) clearInstanceFile(existing.pid);
+
+  if (quitOnly) {
+    console.log('[App] Nenhuma instância do Lyrics Status está rodando.');
+    return;
+  }
+
+  // Claim the lock before starting the Settings server: a second launch that
+  // happens during startup sees the pid and waits instead of starting a
+  // duplicate monitor. If another launch won the race, attach to it.
+  let lockOwned = false;
+  for (let attempt = 0; attempt < 4 && !lockOwned; attempt++) {
+    const lock = createInstanceLock(process.pid);
+    if (lock.created) {
+      lockOwned = true;
+      break;
+    }
+    const info = lock.info || readInstanceFile();
+    if (!info) {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      continue;
+    }
+    if (await tryReuseInstance(info, reuse)) return;
+    clearInstanceFile(info.pid);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  }
+
   console.log('Lyrics Status — iniciando...');
 
   // --reset: clear saved token and re-run setup
-  if (process.argv.includes('--reset')) {
+  if (resetRequested) {
     console.log('[Setup] --reset: limpando token e abrindo Ajustes…');
     clearToken();
   }
 
-  // Register 401 handler — stop everything, re-run setup, then resume
+  // Register 401 handler — stop everything, reopen the Settings window, then
+  // resume as soon as a new token is confirmed. Reuses the same server.
   onUnauthorized(async () => {
-    if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+    if (pollInterval) {
+      clearInterval(pollInterval);
+      pollInterval = null;
+    }
     resetState();
 
-    console.log('\n[Setup] Token expirado. Abrindo Ajustes no navegador…');
-    await runSetup();
-    console.log('[Setup] ✓ Novo token salvo. Retomando o monitoramento.\n');
-    await startPolling();
+    console.log('\n[Setup] Token expirado. Abrindo Ajustes…');
+    awaitingNewToken = true;
+    try {
+      const setup = await startSettingsServer({ open: false });
+      const waitForFinish = setup.waitForFinish();
+      setup.openWindow();
+      await waitForFinish;
+      awaitingNewToken = false;
+      console.log('[Setup] ✓ Novo token salvo. Retomando o monitoramento.\n');
+      await startPolling();
+    } catch (err) {
+      awaitingNewToken = false;
+      console.error('[Setup] Não foi possível abrir os Ajustes:', err.message);
+    }
   });
 
-  const openSettings = process.argv.includes('--settings');
-  const noWindow =
-    process.argv.includes('--no-window') || process.env.LYRICS_STATUS_NO_WINDOW === '1';
+  const hasSavedToken = !!getToken();
+  const prefs = getPreferences();
+  const shouldOpen =
+    openSettings ||
+    openOnly ||
+    resetRequested ||
+    (!hasSavedToken && !noWindow) ||
+    (hasSavedToken && !noWindow && !prefs.startInBackground);
 
-  if (!getToken() || openSettings) {
-    console.log(
-      openSettings && getToken()
-        ? '[Setup] Abrindo Ajustes…'
-        : '[Setup] Sem token. Abrindo Ajustes no navegador…'
-    );
-    await runSetup();
-    console.log('[Setup] ✓ Ajustes salvos. Iniciando monitoramento.\n');
-  } else {
-    console.log('   Token: OK  |  Ctrl+C para parar.\n');
-    // Open the Settings window together with the console, without blocking the
-    // monitor: lyrics start publishing right away.
-    if (!noWindow) {
-      console.log('[Setup] Abrindo a janela do app junto com o console…');
-      runSetup({ companion: true }).catch(() => {});
+  let setup = null;
+  try {
+    setup = await startSettingsServer({
+      open: shouldOpen,
+      onQuit: () => shutdown(0),
+      onFinish: () => {
+        // First run: saving a valid token starts the monitor right away.
+        // Later: re-evaluate the current track so the first lyric after setup
+        // shows up without waiting for a track change.
+        if (awaitingNewToken || !getToken()) return;
+        if (pollInterval) {
+          resetState();
+        } else {
+          console.log('[Setup] Token salvo — iniciando o monitoramento.\n');
+          logEnabledSources();
+          startPolling().catch((err) => console.error('[Main] Poll error:', err.message));
+        }
+      },
+    });
+    writeInstanceFile({ pid: process.pid, port: setup.port, url: setup.url });
+    startTray({ url: setup.url });
+    if (shouldOpen) {
+      console.log('[Setup] Janela do app aberta junto com o console — fechar a janela mantém o app em segundo plano.');
+    } else if (!noWindow && prefs.startInBackground) {
+      console.log('[Setup] Iniciando em segundo plano (preferência ativa) — use o .exe ou o ícone da bandeja para abrir a janela.');
+    } else if (noWindow) {
+      console.log('[Setup] Janela suprimida (--no-window) — use o .exe ou o ícone da bandeja para abrir quando quiser.');
     }
+  } catch (err) {
+    console.error('[Setup] Não foi possível iniciar o servidor dos Ajustes:', err.message);
+    if (lockOwned) clearInstanceFile(process.pid);
   }
 
+  console.log(
+    hasSavedToken
+      ? '   Token: OK  |  Ctrl+C para parar.\n'
+      : '   Token: ainda não salvo — salve nos Ajustes para publicar as letras.\n'
+  );
   logEnabledSources();
-  await startPolling();
+  // With a saved token the monitor starts right away and never waits for the
+  // Settings window. Without a token, saving one in the window starts it.
+  if (getToken()) await startPolling();
 }
 
-// Handle graceful shutdown
-process.on('SIGINT', async () => {
-  console.log('\n[Main] Shutting down…');
-  stopScheduler();
-  clearCustomStatus();
-  process.exit(0);
+// Handle graceful shutdown (Ctrl+C, console close, tray "Sair", UI button)
+process.on('SIGINT', () => {
+  console.log('\n[Main] Encerrando…');
+  shutdown(0);
+});
+process.on('SIGTERM', () => shutdown(0));
+process.on('exit', () => {
+  try {
+    clearInstanceFile(process.pid);
+  } catch {}
 });
 
 // Keep the in-app console (Settings → Logs) in sync with the terminal.
 installConsoleCapture();
 
-main();
+main().catch((err) => {
+  console.error('[Main] Erro fatal:', err);
+  process.exit(1);
+});

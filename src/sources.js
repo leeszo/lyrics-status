@@ -157,7 +157,17 @@ export function getSources() {
     return seeded;
   }
 
-  return sanitizeSources(stored);
+  const clean = sanitizeSources(stored);
+  if (clean.length === 0) {
+    // A missing/empty list would leave the app silently doing nothing; fall
+    // back to the default allowlist (Spotify only) so a fresh start just works.
+    const seeded = sanitizeSources(
+      SOURCE_PRESETS.filter((p) => p.id === 'spotify').map((p) => ({ ...p, preset: true }))
+    );
+    updateConfig({ sources: seeded });
+    return seeded;
+  }
+  return clean;
 }
 
 export function getEnabledSources() {

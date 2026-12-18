@@ -238,3 +238,14 @@ test('cada tema tem uma página Saiba mais extensa com origem, créditos e links
   assert.match(notFound, /href="\/themes"/);
   assert.doesNotMatch(notFound, /\p{Extended_Pictographic}/u);
 });
+
+test('Ajustes tem segundo plano, sair com confirmacao e nao troca a tela por Tudo pronto', () => {
+  assert.match(SETUP_HTML, /id="opt-background"/);
+  assert.match(SETUP_HTML, /id="quit-btn"/);
+  assert.match(SETUP_HTML, /id="quit-modal"/);
+  assert.match(SETUP_HTML, /\/api\/quit/);
+  assert.match(SETUP_HTML, /\/api\/health/);
+  assert.match(SETUP_HTML, /App em execu/);
+  assert.doesNotMatch(SETUP_HTML, /Tudo pronto/);
+  assert.doesNotMatch(SETUP_HTML, /Pode fechar esta aba/);
+});

@@ -2049,8 +2049,14 @@ function openBrowser(url) {
 /**
  * Opens the Settings page and resolves once the user hits "Concluir"
  * (or the 15-minute safety timeout fires so the app never hangs).
+ *
+ * With `{ companion: true }` the server stays alive and `/api/finish` does not
+ * shut it down: it is used when the Settings window opens alongside the
+ * already-running monitor (console), so the window keeps working while the
+ * app runs.
  */
-export function runSetup() {
+export function runSetup(options = {}) {
+  const companion = !!options.companion;
   return new Promise((resolve) => {
     const app = express();
     // Custom background images are sent as data URLs from the settings page.
@@ -2065,7 +2071,7 @@ export function runSetup() {
       closed = true;
       if (timeoutId) clearTimeout(timeoutId);
       resolve(getToken());
-      setTimeout(() => { try { server.close(); } catch {} }, 400);
+      if (!companion) setTimeout(() => { try { server.close(); } catch {} }, 400);
     };
 
     app.get('/', (_req, res) => res.send(SETUP_HTML));
@@ -2226,7 +2232,7 @@ export function runSetup() {
         return res.json({ ok: false, error: 'Ligue pelo menos uma fonte de mídia para o app saber o que transmitir.' });
       }
       res.json({ ok: true });
-      finish();
+      if (!companion) finish();
     });
 
     startServer(app)
@@ -2243,11 +2249,14 @@ export function runSetup() {
       });
 
     // Safety net: a user who closes the tab without clicking must not wedge the
-    // process in a setup promise forever.
-    timeoutId = setTimeout(() => {
-      console.warn('[Setup] Tempo esgotado esperando o navegador — seguindo com a config atual.');
-      finish();
-    }, SETTINGS_TIMEOUT_MS);
-    timeoutId.unref?.();
+    // process in a setup promise forever. Companion windows stay open as long
+    // as the app is running, so no timeout there.
+    if (!companion) {
+      timeoutId = setTimeout(() => {
+        console.warn('[Setup] Tempo esgotado esperando o navegador — seguindo com a config atual.');
+        finish();
+      }, SETTINGS_TIMEOUT_MS);
+      timeoutId.unref?.();
+    }
   });
 }

@@ -93,17 +93,19 @@ servida em `http://localhost`, uma **allowlist de fontes de mídia** e uma
 5. Dê play no Spotify e a letra aparece no status do Discord.
 
 O app fica rodando em uma janela de console; pode minimizar (fechar o console
-encerra o app).
+encerra o app). Nas próximas vezes, com o token já salvo, o `.exe` abre a
+**janela do app junto com o console** e já começa a monitorar na hora — fechar a
+janela do app não para o monitoramento, só fechar o console.
 
-**Para abrir os Ajustes de novo depois:**
+**Para abrir só os Ajustes de novo depois:**
 
 ```powershell
 lyrics-status.exe --settings
 ```
 
-> Com o token já salvo, abrir o `.exe` normalmente só inicia o monitoramento e
-> mostra os logs no console — o navegador não abre sozinho. Mantenha apenas uma
-> instância aberta.
+> Para iniciar sem abrir a janela do app (apenas o console com os logs), use
+> `lyrics-status.exe --no-window` ou defina `LYRICS_STATUS_NO_WINDOW=1`. Mantenha
+> apenas uma instância aberta.
 
 > **Aviso do Windows:** o executável não tem assinatura digital, então o
 > SmartScreen pode pedir confirmação. Clique em **Mais informações** e depois
@@ -380,10 +382,10 @@ token foi salvo. Rode com `--verbose` para ver sessões ignoradas.
 O LRCLIB pode não ter a faixa. Nesse caso o status mostra uma prévia com o nome
 da música e do artista.
 
-**Por que abrir o `.exe` só mostra uma janela de console?**
-Porque o token já está salvo: o app está monitorando as fontes habilitadas e
-mostrando os logs. O navegador com os Ajustes só abre na primeira execução (sem
-token) ou quando você roda `lyrics-status.exe --settings`.
+**O `.exe` abre a janela do app e o console juntos?**
+Sim. Com o token salvo, ele abre a janela dos Ajustes em modo app junto com o
+console de logs e já começa a monitorar. Se quiser só o console, use
+`--no-window` (ou `LYRICS_STATUS_NO_WINDOW=1`).
 
 **Como resetar o token?**
 Apague `%APPDATA%\lyrics-status\config.json` e abra o app de novo, ou rode com

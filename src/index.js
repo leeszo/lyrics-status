@@ -171,6 +171,8 @@ async function main() {
   });
 
   const openSettings = process.argv.includes('--settings');
+  const noWindow =
+    process.argv.includes('--no-window') || process.env.LYRICS_STATUS_NO_WINDOW === '1';
 
   if (!getToken() || openSettings) {
     console.log(
@@ -182,6 +184,12 @@ async function main() {
     console.log('[Setup] ✓ Ajustes salvos. Iniciando monitoramento.\n');
   } else {
     console.log('   Token: OK  |  Ctrl+C para parar.\n');
+    // Open the Settings window together with the console, without blocking the
+    // monitor: lyrics start publishing right away.
+    if (!noWindow) {
+      console.log('[Setup] Abrindo a janela do app junto com o console…');
+      runSetup({ companion: true }).catch(() => {});
+    }
   }
 
   logEnabledSources();

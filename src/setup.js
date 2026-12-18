@@ -16,6 +16,10 @@ import {
 import { buildStoreHtml } from './pages/store.js';
 import { buildThemeDetailHtml, buildThemeNotFoundHtml } from './pages/theme.js';
 import { getLogs, clearLogs, subscribeLogs } from './logs.js';
+import { ICON_ICO_BASE64, ICON_PNG_BASE64 } from './icon-assets.js';
+
+const ICON_ICO_BUFFER = Buffer.from(ICON_ICO_BASE64, 'base64');
+const ICON_PNG_BUFFER = Buffer.from(ICON_PNG_BASE64, 'base64');
 
 export { THEMES, DEFAULT_THEME, sanitizeTheme };
 
@@ -131,6 +135,9 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Lyrics Status — Ajustes</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="icon" type="image/png" sizes="256x256" href="/icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
   <style>
     :root {
       --bg: #080b11;
@@ -2252,6 +2259,35 @@ export function runSetup(options = {}) {
     };
 
     app.get('/', (_req, res) => res.send(SETUP_HTML));
+
+    // App icon for the window/tab/favicon (the exe icon is separate, embedded
+    // in the PE at build time).
+    app.get('/favicon.ico', (_req, res) => {
+      res.set('Content-Type', 'image/x-icon');
+      res.set('Cache-Control', 'public, max-age=86400');
+      res.send(ICON_ICO_BUFFER);
+    });
+
+    app.get('/icon.png', (_req, res) => {
+      res.set('Content-Type', 'image/png');
+      res.set('Cache-Control', 'public, max-age=86400');
+      res.send(ICON_PNG_BUFFER);
+    });
+
+    app.get('/manifest.webmanifest', (_req, res) => {
+      res.type('application/manifest+json');
+      res.set('Cache-Control', 'public, max-age=86400');
+      res.send(
+        JSON.stringify({
+          name: 'Lyrics Status',
+          short_name: 'Lyrics Status',
+          display: 'standalone',
+          background_color: '#080b11',
+          theme_color: '#080b11',
+          icons: [{ src: '/icon.png', sizes: '256x256', type: 'image/png' }],
+        })
+      );
+    });
 
     app.get('/theme-bg/:file', (req, res) => {
       const match = /^([a-z0-9-]+)\.webp$/.exec(req.params.file || '');

@@ -54,6 +54,8 @@ test('a página de Ajustes tem navegação por abas e mantém sugestões, player
   assert.match(SETUP_HTML, /data-pane="help"/);
   assert.match(SETUP_HTML, /id="log-view"/);
   assert.match(SETUP_HTML, /Só linhas de letra/);
+  assert.match(SETUP_HTML, /rel="icon"[^>]*href="\/favicon\.ico"/);
+  assert.match(SETUP_HTML, /rel="manifest"[^>]*href="\/manifest\.webmanifest"/);
   assert.match(SETUP_HTML, /sugestões de sites/);
   assert.match(SETUP_HTML, /Tutorial/);
   assert.match(SETUP_HTML, /Players/);

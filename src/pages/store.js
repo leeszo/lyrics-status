@@ -368,6 +368,9 @@ export function buildStoreHtml(currentTheme = DEFAULT_THEME) {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Loja de temas — Lyrics Status</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="icon" type="image/png" sizes="256x256" href="/icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
   <style>
 ${BASE_PAGE_CSS}
     ${THEME_CSS}

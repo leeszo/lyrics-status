@@ -64,7 +64,10 @@ servida em `http://localhost`, uma **allowlist de fontes de mídia** e uma
 - **Allowlist de fontes** — só o player permitido vira status; nada de fallback
   silencioso para "qualquer app aberto".
 - **Ajustes modernos em PT-BR** — abas de Aparência, Token, Fontes, Players,
-  Sugestões e Tutorial, com opções avançadas de fundo, vidro, desfoque e cor.
+  Logs, Sugestões e Tutorial, com opções avançadas de fundo, vidro, desfoque e cor.
+- **Console de logs integrado** — a aba **Logs** mostra ao vivo as mesmas linhas
+  do terminal (letras enviadas, troca de faixa, erros), com pausa, limpeza e
+  filtro "Só linhas de letra".
 - **Loja de temas** — página própria em `/themes`, com busca, categorias,
   ordenação, prévia real e botão "Usar tema".
 - **38 temas com fundo real** — artes em WebP embutidas no executável, com

@@ -15,6 +15,7 @@ import {
 } from './themes.js';
 import { buildStoreHtml } from './pages/store.js';
 import { buildThemeDetailHtml, buildThemeNotFoundHtml } from './pages/theme.js';
+import { getLogs, clearLogs, subscribeLogs } from './logs.js';
 
 export { THEMES, DEFAULT_THEME, sanitizeTheme };
 
@@ -1025,6 +1026,34 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
       .card-row .row { width: 100%; }
       .card-row .row button { flex: 1; }
     }
+
+    /* ── Console de logs (aba Logs) ─────────────────────────────────────── */
+    .logs-actions { margin-left: auto; display: inline-flex; gap: 6px; }
+    .log-toolbar {
+      display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+      margin-bottom: 10px; font-size: 11.5px; color: var(--muted);
+    }
+    .log-live { display: inline-flex; align-items: center; gap: 6px; color: var(--accent-text); font-weight: 700; }
+    .log-follow, .log-only { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+    .log-view {
+      height: 430px; overflow: auto;
+      border-radius: 14px;
+      border: 1px solid var(--line-2);
+      background: rgba(4, 6, 10, .86);
+      padding: 12px 14px;
+      font-family: ui-monospace, 'Cascadia Code', Consolas, 'Courier New', monospace;
+      font-size: 12px; line-height: 1.62;
+      box-shadow: inset 0 0 26px -14px var(--neon);
+    }
+    .log-line { display: flex; gap: 10px; white-space: pre-wrap; word-break: break-word; }
+    .log-time { color: var(--dim); flex: 0 0 auto; }
+    .log-text { color: #cfd6e2; }
+    .log-line.lyric .log-text { color: var(--accent-text); font-weight: 650; }
+    .log-line.setup .log-text { color: #9fb7ff; }
+    .log-line.status .log-text { color: #c4b5fd; }
+    .log-line.warn .log-text { color: #f5c76b; }
+    .log-line.error .log-text { color: #ff9aa0; }
+    .log-empty { color: var(--dim); font-style: italic; }
   </style>
 </head>
 <body>
@@ -1044,6 +1073,7 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
     <symbol id="i-store" viewBox="0 0 24 24"><path d="M4 10v10h16V10M3 10l2-6h14l2 6a3 3 0 0 1-5 1 3 3 0 0 1-4 0 3 3 0 0 1-4 0 3 3 0 0 1-5-1Z"/><path d="M9 20v-6h6v6"/></symbol>
     <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3M13 15h4"/></symbol>
   </svg>
   <div class="app">
     <aside class="sidebar">
@@ -1060,6 +1090,7 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
         <button class="nav-item" type="button" data-pane="token"><svg class="ico-svg" aria-hidden="true"><use href="#i-key"></use></svg> Token</button>
         <button class="nav-item" type="button" data-pane="sources"><svg class="ico-svg" aria-hidden="true"><use href="#i-headphones"></use></svg> Fontes <span class="nav-badge" id="nav-sources">—</span></button>
         <button class="nav-item" type="button" data-pane="players"><svg class="ico-svg" aria-hidden="true"><use href="#i-broadcast"></use></svg> Players</button>
+        <button class="nav-item" type="button" data-pane="logs"><svg class="ico-svg" aria-hidden="true"><use href="#i-terminal"></use></svg> Logs <span class="nav-badge" id="nav-logs">0</span></button>
         <button class="nav-item" type="button" data-pane="suggestions"><svg class="ico-svg" aria-hidden="true"><use href="#i-bulb"></use></svg> Sugestões <span class="nav-badge" id="nav-suggestions">0</span></button>
         <button class="nav-item" type="button" data-pane="help"><svg class="ico-svg" aria-hidden="true"><use href="#i-book"></use></svg> Tutorial</button>
       </nav>
@@ -1264,6 +1295,30 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
         </div>
       </section>
 
+      <section class="pane" data-pane="logs">
+        <header class="pane-head">
+          <div class="eyebrow">Ao vivo · teste</div>
+          <h1>Console <span class="grad">de letras</span></h1>
+          <p>Os mesmos logs do terminal, dentro do app: linhas de letra enviadas ao status, troca de faixa, buscas no LRCLIB e erros. Serve para acompanhar tudo sem ficar alternando para o console.</p>
+        </header>
+
+        <div class="panel">
+          <div class="panel-title">Logs do monitor <span class="mini" id="logs-count">0 linhas</span>
+            <span class="logs-actions">
+              <button class="ghost small" id="logs-pause" type="button" onclick="toggleLogPause()">Pausar</button>
+              <button class="ghost small" type="button" onclick="clearLogView()">Limpar</button>
+            </span>
+          </div>
+          <div class="log-toolbar">
+            <span class="log-live"><span class="dot-live"></span> ao vivo</span>
+            <label class="log-follow"><input type="checkbox" id="logs-follow" checked> Seguir automaticamente</label>
+            <label class="log-only"><input type="checkbox" id="logs-lyrics-only"> Só linhas de letra</label>
+          </div>
+          <div class="log-view" id="log-view" role="log" aria-live="polite"></div>
+          <div class="flash" id="logs-error"></div>
+        </div>
+      </section>
+
       <section class="pane" data-pane="help">
         <header class="pane-head">
           <div class="eyebrow">Ajuda</div>
@@ -1305,7 +1360,7 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
       accent: '',
       customBg: '',
     };
-    const PANES = ['appearance', 'token', 'sources', 'players', 'suggestions', 'help'];
+    const PANES = ['appearance', 'token', 'sources', 'players', 'logs', 'suggestions', 'help'];
 
     const state = {
       sources: [],
@@ -1358,11 +1413,128 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
         try { history.replaceState(null, '', '#' + id); } catch (e) {}
       }
       if (id === 'players') loadDetected(false);
+      if (id === 'logs') {
+        connectLogs();
+        loadLogs();
+      }
     }
 
     function activePane() {
       const el = document.querySelector('.pane.active');
       return el ? el.getAttribute('data-pane') : 'appearance';
+    }
+
+    // ── Logs / console ────────────────────────────────────────────────────────
+
+    const LOG_MAX_CLIENT = 400;
+    let logsSource = null;
+    let logsPaused = false;
+
+    function formatLogTime(ts) {
+      try {
+        return new Date(ts).toLocaleTimeString('pt-BR', { hour12: false });
+      } catch (e) {
+        return '--:--:--';
+      }
+    }
+
+    function updateLogCount() {
+      const view = document.getElementById('log-view');
+      const count = view ? view.querySelectorAll('.log-line').length : 0;
+      const badge = document.getElementById('nav-logs');
+      if (badge) badge.textContent = String(count);
+      const label = document.getElementById('logs-count');
+      if (label) label.textContent = count + (count === 1 ? ' linha' : ' linhas');
+    }
+
+    function appendLogEntry(entry, scroll) {
+      const view = document.getElementById('log-view');
+      if (!view) return;
+      const only = document.getElementById('logs-lyrics-only');
+      if (only && only.checked && entry.level !== 'lyric') return;
+
+      const empty = view.querySelector('.log-empty');
+      if (empty) empty.remove();
+
+      const line = document.createElement('div');
+      line.className = 'log-line ' + (entry.level || 'info');
+
+      const time = document.createElement('span');
+      time.className = 'log-time';
+      time.textContent = formatLogTime(entry.time);
+
+      const text = document.createElement('span');
+      text.className = 'log-text';
+      text.textContent = entry.text;
+
+      line.appendChild(time);
+      line.appendChild(text);
+      view.appendChild(line);
+
+      let lines = view.querySelectorAll('.log-line');
+      while (lines.length > LOG_MAX_CLIENT) {
+        lines[0].remove();
+        lines = view.querySelectorAll('.log-line');
+      }
+
+      const follow = document.getElementById('logs-follow');
+      if (scroll !== false && follow && follow.checked) view.scrollTop = view.scrollHeight;
+      updateLogCount();
+    }
+
+    function renderLogs(list) {
+      const view = document.getElementById('log-view');
+      if (!view) return;
+      view.innerHTML = '';
+      (list || []).forEach(function (entry) {
+        appendLogEntry(entry, false);
+      });
+      if (!view.querySelector('.log-line')) {
+        view.innerHTML =
+          '<div class="log-empty">Nenhum log ainda. Dê play no Spotify para ver as linhas de letra aparecerem aqui.</div>';
+      }
+      const follow = document.getElementById('logs-follow');
+      if (follow && follow.checked) view.scrollTop = view.scrollHeight;
+      updateLogCount();
+    }
+
+    async function loadLogs() {
+      const data = await api('/api/logs');
+      if (!data.ok || !Array.isArray(data.logs)) {
+        flash('logs-error', 'Não foi possível carregar os logs agora.', true);
+        return;
+      }
+      flash('logs-error', '');
+      renderLogs(data.logs);
+    }
+
+    function connectLogs() {
+      if (logsSource || typeof EventSource === 'undefined') return;
+      logsSource = new EventSource('/api/logs/stream');
+      logsSource.addEventListener('init', function (e) {
+        try {
+          renderLogs(JSON.parse(e.data));
+        } catch (err) {}
+      });
+      logsSource.addEventListener('line', function (e) {
+        if (logsPaused) return;
+        try {
+          appendLogEntry(JSON.parse(e.data), true);
+        } catch (err) {}
+      });
+    }
+
+    function toggleLogPause() {
+      logsPaused = !logsPaused;
+      const btn = document.getElementById('logs-pause');
+      if (btn) btn.textContent = logsPaused ? 'Retomar' : 'Pausar';
+      if (!logsPaused) loadLogs();
+    }
+
+    async function clearLogView() {
+      renderLogs([]);
+      const data = await api('/api/logs/clear', {});
+      if (!data.ok) flash('logs-error', 'Não foi possível limpar os logs.', true);
     }
 
     // ── Appearance ────────────────────────────────────────────────────────────
@@ -1925,6 +2097,11 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
       });
     }
 
+    const logsOnly = document.getElementById('logs-lyrics-only');
+    if (logsOnly) {
+      logsOnly.addEventListener('change', loadLogs);
+    }
+
     wireAppearance();
     renderThemes();
     applyPrefs({});
@@ -2096,6 +2273,43 @@ export function runSetup(options = {}) {
     });
 
     app.get('/api/state', (_req, res) => res.json(buildStatePayload()));
+
+    // ── In-app console (Settings → Logs) ─────────────────────────────────────
+    app.get('/api/logs', (_req, res) => res.json({ ok: true, logs: getLogs() }));
+
+    app.post('/api/logs/clear', (_req, res) => {
+      clearLogs();
+      res.json({ ok: true });
+    });
+
+    app.get('/api/logs/stream', (req, res) => {
+      res.set({
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache, no-transform',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
+      });
+      if (typeof res.flushHeaders === 'function') res.flushHeaders();
+      res.write(`retry: 2000\nevent: init\ndata: ${JSON.stringify(getLogs())}\n\n`);
+
+      const heartbeat = setInterval(() => {
+        try {
+          res.write(': ping\n\n');
+        } catch {}
+      }, 15000);
+      heartbeat.unref?.();
+
+      const unsubscribe = subscribeLogs((entry) => {
+        try {
+          res.write(`event: line\ndata: ${JSON.stringify(entry)}\n\n`);
+        } catch {}
+      });
+
+      req.on('close', () => {
+        clearInterval(heartbeat);
+        unsubscribe();
+      });
+    });
 
     app.get('/api/theme', (_req, res) => res.json({ ok: true, preferences: getPreferences() }));
 

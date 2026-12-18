@@ -6,6 +6,7 @@ import { LyricScheduler } from './scheduler.js';
 import { getToken, clearToken } from './config.js';
 import { getEnabledSources } from './sources.js';
 import { runSetup } from './setup.js';
+import { installConsoleCapture } from './logs.js';
 
 const POLL_INTERVAL_MS = 1_000;
 const SEEK_THRESHOLD_MS = 3_000;
@@ -203,5 +204,8 @@ process.on('SIGINT', async () => {
   clearCustomStatus();
   process.exit(0);
 });
+
+// Keep the in-app console (Settings → Logs) in sync with the terminal.
+installConsoleCapture();
 
 main();

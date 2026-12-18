@@ -113,6 +113,22 @@ O arquivo de configuração fica em:
    `Authorization`.
 5. Cole esse valor no campo **Token de usuário** dos Ajustes do Lyrics Status.
 
+### Outras formas de obter o token
+
+- **Extensões de navegador:** existem extensões para Chrome Web Store, Microsoft
+  Edge Add-ons e Firefox Add-ons (e lojas equivalentes) que exibem o token da
+  sua sessão do Discord. Instale apenas de fontes confiáveis, de preferência com
+  código aberto, e remova a extensão depois de copiar o token.
+- **Userscript no Tampermonkey (ou Violentmonkey/Greasemonkey):** scripts que
+  mostram o token na própria página do Discord também funcionam. Leia o código
+  antes de instalar e use só scripts de autores conhecidos.
+
+> **Atenção:** qualquer extensão ou userscript tem acesso ao conteúdo das páginas
+> que você abre no navegador. Um script malicioso pode roubar seu token sem
+> aviso. Nunca instale ferramentas desconhecidas, não cole o token em sites
+> externos e, se puder, use o método manual do `F12` acima. Depois de obter o
+> token, desative ou remova a extensão/script.
+
 Se preferir pular a tela inicial no desenvolvimento, crie um `.env` baseado em
 `.env.example` com `DISCORD_USER_TOKEN=...`.
 

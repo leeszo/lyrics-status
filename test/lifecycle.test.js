@@ -33,20 +33,21 @@ test('servidor de Ajustes continua de pé depois de /api/finish', async () => {
   });
   assert.ok(controller.port > 0);
   assert.equal(controller.isRunning(), true);
+  const base = instance.probeBaseUrl(controller.url);
 
-  const health = await (await fetch(`${controller.url}/api/health`)).json();
+  const health = await (await fetch(`${base}/api/health`)).json();
   assert.equal(health.ok, true);
   assert.equal(health.app, 'lyrics-status');
   assert.equal(health.pid, process.pid);
 
-  const finish = await postJson(`${controller.url}/api/finish`);
+  const finish = await postJson(`${base}/api/finish`);
   assert.equal(finish.data.ok, true);
   assert.equal(finished, 1);
   await new Promise((r) => setTimeout(r, 600));
 
-  const home = await fetch(`${controller.url}/`);
+  const home = await fetch(`${base}/`);
   assert.equal(home.status, 200);
-  const healthAfter = await fetch(`${controller.url}/api/health`);
+  const healthAfter = await fetch(`${base}/api/health`);
   assert.equal(healthAfter.status, 200);
   assert.equal(controller.isRunning(), true);
   closeSettingsServer();
@@ -64,7 +65,7 @@ test('startSettingsServer é único e /api/quit chama onQuit', async () => {
   const second = await startSettingsServer({ open: false });
   assert.equal(first, second);
 
-  const quit = await postJson(`${first.url}/api/quit`);
+  const quit = await postJson(`${instance.probeBaseUrl(first.url)}/api/quit`);
   assert.equal(quit.data.ok, true);
   await new Promise((r) => setTimeout(r, 400));
   assert.equal(quitCalls, 1);

@@ -2429,8 +2429,17 @@ export function closeSettingsServer() {
   try {
     active.resolveWaiters();
   } catch {}
+  stopHttpServer(active.server);
+}
+
+/** Close the listener now, including keep-alive browser/test connections. */
+function stopHttpServer(server) {
+  if (!server) return;
   try {
-    active.server.close();
+    server.closeAllConnections?.();
+  } catch {}
+  try {
+    server.close();
   } catch {}
 }
 
@@ -2488,9 +2497,7 @@ export function startSettingsServer(options = {}) {
           activeSettingsServer = null;
           settingsServerPromise = null;
         }
-        try {
-          httpServer?.close();
-        } catch {}
+        stopHttpServer(httpServer);
         controller.resolveWaiters();
       },
     };

@@ -10,9 +10,10 @@
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-5865f2?style=for-the-badge&logo=windows11&logoColor=white)](https://www.microsoft.com/windows)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D18-0b1418?style=for-the-badge&logo=nodedotjs&logoColor=9cf0bc)](https://nodejs.org)
 [![Temas](https://img.shields.io/badge/loja-38%20temas-9cf0bc?style=for-the-badge&labelColor=0b1418)](#loja-de-temas)
+[![Token só local](https://img.shields.io/badge/privacidade-token%20s%C3%B3%20na%20sua%20m%C3%A1quina-1ed760?style=for-the-badge&labelColor=0b1418)](#seu-token-nunca-sai-da-sua-máquina)
 [![Baixar exe](https://img.shields.io/badge/baixar-lyrics--status.exe-5865f2?style=for-the-badge&logo=github)](https://github.com/leeszo/lyrics-status/releases/latest)
 
-[Baixar e usar](#baixar-e-usar) · [Visão geral](#visão-geral) · [Capturas](#capturas-de-tela) · [Como funciona](#como-funciona) · [Fontes](#fontes-de-mídia-allowlist) · [Build](#build-do-exe) · [Licença](#créditos-e-licença)
+[Baixar e usar](#baixar-e-usar) · [Visão geral](#visão-geral) · [Token e fonte](#antes-de-começar-token-e-fonte) · [Capturas](#capturas-de-tela) · [Como funciona](#como-funciona) · [Fontes](#fontes-de-mídia-allowlist) · [Build](#build-do-exe) · [Licença](#créditos-e-licença)
 
 </div>
 
@@ -38,17 +39,57 @@ servida em `http://localhost`, uma **allowlist de fontes de mídia** e uma
 
 ---
 
+## Antes de começar: token e fonte
+
+Duas coisas fazem o app funcionar — e as duas ficam só na sua máquina.
+
+| Token do Discord | Fonte de mídia |
+| --- | --- |
+| É o login que autoriza o app a escrever no **seu** status. Sem ele, a música é lida, mas nada é publicado. | É o player que o app pode ler. O **Spotify** já vem habilitado. Se você ouve Spotify Web no navegador, a **fonte do navegador** também precisa estar ligada. |
+
+### Seu token nunca sai da sua máquina
+
+O Lyrics Status **não tem servidor, conta, cadastro nem telemetria**. O token é
+gravado apenas em `%APPDATA%\lyrics-status\config.json` e a única coisa que o usa
+é a conexão direta com **discord.com**, por HTTPS, para publicar as letras. Nada
+é enviado, copiado ou registrado em outro lugar — nem pelo projeto.
+
+- O token **não** passa pelo LRCLIB nem por qualquer outro serviço.
+- O app **não** envia o token para quem desenvolveu, para um bot de terceiros ou
+  para um painel na web. Não existe esse painel.
+- Trate o token como uma senha: **nunca** cole em sites, bots ou mensagens. Quem
+  tem o token pode controlar a sua conta.
+- Para remover o token da máquina, use **`--reset`** ou apague o `config.json`.
+
+### Ouvindo Spotify no navegador?
+
+O Windows trata o navegador como um player **separado** do app do Spotify. Se
+você escuta Spotify Web (ou YouTube Music) no Brave, Chrome, Edge ou Firefox, o
+Lyrics Status só consegue publicar a letra se a **fonte do navegador** estiver
+ativa em **Ajustes → Fontes**.
+
+Por isso, na primeira execução o app detecta o seu **navegador padrão** do
+Windows e o habilita junto com o Spotify. Você pode desligar ou remover essa
+fonte quando quiser. Para adicionar outro navegador ou player, use **Players →
+Habilitar fonte**.
+
+> **Limite honesto:** o navegador reporta todas as abas como uma sessão só. Se
+> outra aba estiver tocando, ela também pode virar status. Apps de desktop
+> (Spotify, Deezer, TIDAL, Apple Music) ficam isolados.
+
+---
+
 ## Capturas de tela
 
 <div align="center">
 
-| Ajustes (tema Gojo) | Loja de temas (tema Akame) |
+| Ajustes — Fontes (tema Gojo) | Token e privacidade (tema Astolfo) |
 | --- | --- |
-| ![Ajustes do Lyrics Status com o tema Gojo](docs/screenshots/ajustes.webp) | ![Loja de temas do Lyrics Status com o tema Akame](docs/screenshots/loja.webp) |
+| ![Ajustes do Lyrics Status com o tema Gojo](docs/screenshots/ajustes.webp) | ![Aba Token destacando que o token fica só na sua máquina](docs/screenshots/privacidade.webp) |
 
-**Página "Saiba mais" do tema Toji Fushiguro**
-
-![Página de detalhes do tema Toji Fushiguro](docs/screenshots/tema.webp)
+| Loja de temas (tema Akame) | Página "Saiba mais" (tema Toji Fushiguro) |
+| --- | --- |
+| ![Loja de temas do Lyrics Status com o tema Akame](docs/screenshots/loja.webp) | ![Página de detalhes do tema Toji Fushiguro](docs/screenshots/tema.webp) |
 
 </div>
 
@@ -59,10 +100,12 @@ servida em `http://localhost`, uma **allowlist de fontes de mídia** e uma
 - **Letras em tempo real** — cada linha é disparada no timestamp exato do LRC.
 - **Fila que não perde linhas** — em rate limit, a mesma linha é tentada de novo
   em vez de ser descartada.
-- **Spotify por padrão** — leitura via Windows SMTC, sem API key. Outros
-  players ou navegadores só entram se você liberar em **Players**.
+- **Spotify por padrão** — leitura via Windows SMTC, sem API key. Na primeira
+  execução o **navegador padrão** também é habilitado, porque o Spotify Web
+  aparece no Windows como o navegador, não como o Spotify.
 - **Allowlist de fontes** — só o player permitido vira status; nada de fallback
-  silencioso para "qualquer app aberto".
+  silencioso para "qualquer app aberto". Em **Players**, o botão **Habilitar
+  fonte** libera um navegador ou player em um clique.
 - **Ajustes modernos em PT-BR** — abas de Aparência, Token, Fontes, Players,
   Logs, Sugestões e Tutorial, com opções avançadas de fundo, vidro, desfoque e cor.
 - **Console de logs integrado** — a aba **Logs** mostra ao vivo as mesmas linhas
@@ -74,9 +117,9 @@ servida em `http://localhost`, uma **allowlist de fontes de mídia** e uma
   carregamento offline pelo próprio servidor local (`/theme-bg/<id>.webp`).
 - **Páginas "Saiba mais"** — origem, autor, data, estatísticas, adaptação,
   créditos e links para o VSThemes e para o autor original.
-- **Privacidade em primeiro lugar** — token e preferências ficam só no seu
-  computador; o app não envia dados para nenhum servidor além do Discord e do
-  LRCLIB.
+- **Privacidade em primeiro lugar** — o token fica só no seu computador e só é
+  usado para falar com o Discord. O projeto não tem backend, conta nem
+  telemetria; nenhum dado seu é registrado fora da máquina.
 
 ---
 
@@ -91,10 +134,15 @@ servida em `http://localhost`, uma **allowlist de fontes de mídia** e uma
    uma porta livre). Em navegadores Chromium (Chrome, Edge, Brave, Vivaldi,
    Opera) a página abre em uma janela própria, sem barra de endereço.
 3. Na aba **Token**, cole seu token do Discord, salve e clique em
-   **Concluir e iniciar o app**. O monitoramento começa na hora e a janela
-   continua utilizável — clicar não fecha nem reinicia o app.
-4. (Opcional) Escolha um tema na aba **Aparência** ou na loja de temas.
-5. Dê play no Spotify e a letra aparece no status do Discord.
+   **Concluir e iniciar o app**. O token fica só em
+   `%APPDATA%\lyrics-status\config.json` e é usado apenas para falar com o
+   Discord. O monitoramento começa na hora e a janela continua utilizável —
+   clicar não fecha nem reinicia o app.
+4. Se você ouve Spotify **no navegador**, confira em **Fontes** se o seu
+   navegador padrão está ativo. Ele já vem habilitado na primeira execução; se
+   não estiver, use **Players → Habilitar fonte**.
+5. (Opcional) Escolha um tema na aba **Aparência** ou na loja de temas.
+6. Dê play no Spotify e a letra aparece no status do Discord.
 
 Com o token já salvo, as próximas execuções abrem a **janela do app junto com o
 console** e já começam a monitorar. O app foi feito para ficar em segundo plano:
@@ -250,15 +298,25 @@ requisições externas em tempo de execução.
 ## Fontes de mídia (allowlist)
 
 O Lyrics Status não usa "qualquer player ativo": ele só transmite sessões cujo app
-id esteja na lista `sources` do config local. Na primeira execução, apenas o
-**Spotify** vem habilitado.
+id esteja na lista `sources` do config local. Na primeira execução entram o
+**Spotify** e o **navegador padrão do Windows** — porque o Spotify Web chega ao
+SMTC como o navegador, não como o Spotify.
 
-Para liberar outro player ou site:
+Se você ouve Spotify **no navegador**:
+
+1. Dê play no Spotify Web.
+2. Abra os Ajustes (`lyrics-status.exe --settings` ou `npm run settings`) e vá em **Players**.
+3. Na linha do navegador, clique em **Habilitar fonte**.
+4. Confira em **Fontes** se ela ficou ativa. O app já tenta habilitar o navegador
+   padrão sozinho na primeira execução; o botão serve para outros navegadores
+   ou para quando você removeu a fonte.
+
+Para liberar qualquer outro player ou site:
 
 1. Dê play em algo nesse player.
-2. Abra os Ajustes (`lyrics-status.exe --settings` ou `npm run settings`) e vá em **Players**.
-3. Clique em **Usar como fonte** na linha correspondente e adicione a fonte.
-4. Se quiser, desligue o Spotify na lista de **Fontes**.
+2. Abra os Ajustes e vá em **Players**.
+3. Clique em **Habilitar fonte** na linha correspondente.
+4. Se quiser, desligue o Spotify ou o navegador na lista de **Fontes**.
 
 > **Atenção honesta:** navegadores (Chrome, Edge, Firefox, Opera, Vivaldi e
 > outros) reportam uma única sessão para todas as abas. Liberar um navegador
@@ -346,6 +404,9 @@ src/
   status.js         atualiza o status do Discord (fila + retry)
   config.js         lê e grava token, fontes, sugestões e preferências
   setup.js          servidor Express, rotas e UI dos Ajustes
+  instance.js       instância única (trava atômica) e sondagem da API local
+  tray.js           ícone da bandeja com Abrir e Sair
+  logs.js           captura do console e transmissão ao vivo para a aba Logs
   themes.js         catálogo de 38 temas, categorias e paletas
   theme-info.js     fichas de origem, créditos e links dos temas
   theme-assets.js   fundos WebP embutidos no bundle
@@ -377,12 +438,19 @@ nunca tocam no config real do usuário.
 
 ## Privacidade e segurança
 
-- O token do Discord fica apenas em `%APPDATA%\lyrics-status\config.json` e só é
-  enviado para a API do Discord.
+- O token do Discord fica **apenas** em `%APPDATA%\lyrics-status\config.json`
+  (ou na pasta definida por `LYRICS_STATUS_CONFIG_DIR`) e só é enviado para a
+  API do Discord, por HTTPS.
+- O projeto **não tem servidor nem backend**: não existe cadastro, painel na web
+  ou serviço que receba, veja ou registre o seu token. O único destino do token é
+  `discord.com`.
+- O app não tem telemetria, analytics ou coleta de dados. Nada do seu uso é
+  registrado fora da sua máquina.
 - As letras são buscadas no LRCLIB; nenhum outro servidor recebe seus dados.
 - Temas, fundos e imagens personalizadas ficam no seu computador. A loja e as
   páginas de tema funcionam offline dentro do executável.
-- O app não tem telemetria, analytics ou coleta de dados.
+- O token é uma credencial sensível: nunca compartilhe, nunca cole em sites ou
+  bots de terceiros. Se desconfiar que vazou, troque a senha do Discord.
 - Nunca commite `.env`, `config.json` ou qualquer token. O `.gitignore` já cobre
   os arquivos comuns.
 
@@ -424,6 +492,16 @@ instância que já está em segundo plano, sem duplicar o monitoramento.
 **Como resetar o token?**
 Apague `%APPDATA%\lyrics-status\config.json` e abra o app de novo, ou rode com
 `--reset`.
+
+**Vocês registram ou recebem meu token?**
+Não. O Lyrics Status não tem servidor: o token é gravado só no `config.json`
+local e usado apenas para chamar a API do Discord. Nada é enviado para o
+projeto, para um bot ou para um painel na web.
+
+**Uso Spotify no navegador. O que preciso habilitar?**
+A fonte do navegador. O Windows reporta o Spotify Web como o navegador, então em
+**Ajustes → Fontes** o navegador precisa estar ativo. Na primeira execução ele já
+vem habilitado; se não estiver, abra **Players** e clique em **Habilitar fonte**.
 
 **Posso usar outro player?**
 Sim, desde que ele apareça em **Players** e você adicione o app id à allowlist.

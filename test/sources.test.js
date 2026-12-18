@@ -23,7 +23,8 @@ test('presets prontos não repetem o que já está na lista', () => {
   const presets = sources.availablePresets().map((p) => p.id);
   assert.ok(!presets.includes('spotify'), 'Spotify já está habilitado e não deve reaparecer');
   assert.ok(presets.includes('browser-chrome'));
-  assert.equal(presets.length, 7);
+  assert.ok(presets.includes('browser-brave'));
+  assert.equal(presets.length, 8);
 });
 
 test('isSourceEnabled aceita apenas IDs habilitados', () => {
@@ -86,6 +87,38 @@ test('fonte sem match é recusada em vez de criar config morta', () => {
   assert.equal(sources.getSources().length, before);
 });
 
+test('adicionar uma fonte que já existe apenas religa, sem duplicar', () => {
+  const added = sources.addSource({ label: 'Navegador', match: 'chrome.exe' });
+  assert.equal(added.ok, true);
+  sources.setSourceEnabled(added.id, false);
+  assert.equal(sources.isSourceEnabled('chrome.exe'), false);
+
+  const again = sources.addSource({ label: 'Chrome', match: ['chrome.exe'] });
+  assert.equal(again.ok, true);
+  assert.equal(again.enabledExisting, true);
+  assert.equal(sources.isSourceEnabled('chrome.exe'), true);
+  assert.equal(
+    sources.getSources().filter((s) => s.match.includes('chrome.exe')).length,
+    1
+  );
+  sources.removeSource(again.id);
+});
+
+test('ProgId do navegador padrão vira uma fonte reconhecível', () => {
+  assert.equal(sources.browserSourceFromProgId(''), null);
+  assert.equal(sources.browserSourceFromProgId('ChromeHTML').id, 'browser-chrome');
+  assert.equal(sources.browserSourceFromProgId('MSEdgeHTM').id, 'browser-edge');
+  assert.equal(
+    sources.browserSourceFromProgId('FirefoxURL-308046B0AF4A39CB').id,
+    'browser-firefox'
+  );
+  assert.equal(sources.browserSourceFromProgId('BraveHTML').id, 'browser-brave');
+  assert.equal(sources.browserSourceFromProgId('VivaldiHTM').id, 'browser-vivaldi');
+  assert.equal(sources.isBrowserApp('Brave'), true);
+  assert.equal(sources.isBrowserApp('chrome.exe'), true);
+  assert.equal(sources.isBrowserApp('Spotify.exe'), false);
+});
+
 test('match inválido é sanitizado (maiúsculas, duplicatas, curto demais)', () => {
   const added = sources.addSource({ label: 'Teste', match: ['  VLC.EXE  ', 'vlc.exe', 'x'] });
   assert.equal(added.ok, true);
@@ -102,4 +135,32 @@ test('lista de fontes vazia volta ao padrão (Spotify) em vez de ficar sem monit
   assert.equal(list[0].id, 'spotify');
   assert.equal(list[0].enabled, true);
   assert.equal(sources.getEnabledSources().length, 1);
+});
+
+test('navegador padrao entra habilitado uma unica vez, ao lado do Spotify', async () => {
+  const { updateConfig } = await import('../src/config.js');
+  updateConfig({
+    browserSourceSeeded: false,
+    sources: [
+      { id: 'spotify', label: 'Spotify', match: ['spotify'], enabled: true, preset: true },
+    ],
+  });
+  assert.equal(sources.getSources().length, 1);
+
+  const detected = sources.browserSourceFromProgId('BraveHTML');
+  assert.equal(detected.id, 'browser-brave');
+  assert.deepEqual(detected.match, ['brave.exe', 'brave']);
+
+  const first = sources.ensureDefaultBrowserSource(detected);
+  assert.equal(first.added, true);
+  const list = sources.getSources();
+  assert.equal(list.length, 2);
+  const browser = list.find((s) => s.id === 'browser-brave');
+  assert.equal(browser.enabled, true);
+  assert.equal(browser.browser, true);
+  assert.equal(sources.isSourceEnabled('Brave'), true);
+
+  const second = sources.ensureDefaultBrowserSource(detected);
+  assert.equal(second.added, false);
+  assert.equal(sources.getSources().length, 2);
 });

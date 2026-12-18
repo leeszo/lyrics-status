@@ -1,3 +1,4 @@
+import { execFileSync } from 'child_process';
 import { getConfig, updateConfig } from './config.js';
 
 /**
@@ -18,6 +19,21 @@ const MAX_SOURCES = 20;
 const MAX_MATCH_TOKENS = 12;
 const MAX_MATCH_LEN = 80;
 const MAX_LABEL_LEN = 40;
+
+// SMTC reports a browser as one session for every tab. These tokens identify
+// the common engines so the UI can explain that limitation and the app can
+// recognise browser sources without asking the user.
+const BROWSER_APP_TOKENS = [
+  'chrome',
+  'msedge',
+  'edge',
+  'firefox',
+  'brave',
+  'opera',
+  'vivaldi',
+  'chromium',
+  'arc',
+];
 
 export const SOURCE_PRESETS = [
   {
@@ -54,21 +70,28 @@ export const SOURCE_PRESETS = [
   {
     id: 'browser-chrome',
     label: 'Chrome (todas as abas)',
-    match: ['chrome.exe'],
+    match: ['chrome.exe', 'chrome'],
     enabled: false,
     warning: 'O navegador reporta um único player: qualquer aba com áudio entra, não só um site.',
   },
   {
     id: 'browser-edge',
     label: 'Edge (todas as abas)',
-    match: ['msedge.exe'],
+    match: ['msedge.exe', 'msedge', 'edge'],
     enabled: false,
     warning: 'O navegador reporta um único player: qualquer aba com áudio entra, não só um site.',
   },
   {
     id: 'browser-firefox',
     label: 'Firefox (todas as abas)',
-    match: ['firefox.exe'],
+    match: ['firefox.exe', 'firefox'],
+    enabled: false,
+    warning: 'O navegador reporta um único player: qualquer aba com áudio entra, não só um site.',
+  },
+  {
+    id: 'browser-brave',
+    label: 'Brave (todas as abas)',
+    match: ['brave.exe', 'brave'],
     enabled: false,
     warning: 'O navegador reporta um único player: qualquer aba com áudio entra, não só um site.',
   },
@@ -92,6 +115,23 @@ function normalizeMatch(match) {
 function cleanLabel(label, fallback) {
   const text = typeof label === 'string' ? label.trim().slice(0, MAX_LABEL_LEN) : '';
   return text || fallback;
+}
+
+/** True when any match token looks like a browser, not a dedicated player. */
+export function isBrowserMatch(match) {
+  const list = Array.isArray(match) ? match : [match];
+  return list.some(
+    (token) =>
+      typeof token === 'string' &&
+      BROWSER_APP_TOKENS.some((name) => token.toLowerCase().includes(name))
+  );
+}
+
+/** True for an SMTC SourceAppUserModelId that belongs to a browser. */
+export function isBrowserApp(sourceApp) {
+  if (typeof sourceApp !== 'string' || !sourceApp) return false;
+  const app = sourceApp.toLowerCase();
+  return BROWSER_APP_TOKENS.some((name) => app.includes(name));
 }
 
 export function slugify(label) {
@@ -134,6 +174,7 @@ function sanitizeSources(raw) {
       match,
       enabled: entry.enabled === true,
       preset: entry.preset === true,
+      browser: isBrowserMatch(match),
     });
   }
 
@@ -210,6 +251,14 @@ export function addSource(input) {
     return { ok: false, error: 'Informe o ID do app (ou um trecho dele) para essa fonte.' };
   }
 
+  // "Habilitar fonte" on a player that already has a disabled entry must turn
+  // that entry on instead of creating a duplicate row.
+  const existing = sources.find((s) => s.match.some((token) => match.includes(token)));
+  if (existing) {
+    const next = sources.map((s) => (s.id === existing.id ? { ...s, enabled: true } : s));
+    return { ok: true, sources: saveSources(next), id: existing.id, enabledExisting: true };
+  }
+
   const label = cleanLabel(candidate.label, match[0]);
   const taken = new Set(sources.map((s) => s.id));
   const id = uniqueId(slugify(candidate.id || label), taken);
@@ -226,6 +275,118 @@ export function removeSource(id) {
 export function setSourceEnabled(id, enabled) {
   const sources = getSources().map((s) => (s.id === id ? { ...s, enabled: !!enabled } : s));
   return { ok: true, sources: saveSources(sources) };
+}
+
+// ── Default browser detection ────────────────────────────────────────────────
+// Windows reports a browser tab as the browser itself, never as "Spotify Web".
+// So someone who listens through the web player needs the browser source
+// enabled, side by side with Spotify. On the first launch after this version we
+// add the Windows default browser once and mark it, so a later removal stays a
+// deliberate user choice.
+
+const BROWSER_WARNING =
+  'O navegador reporta um único player: qualquer aba com áudio entra, não só um site.';
+
+/**
+ * Turn a Windows URL-association ProgId (e.g. "ChromeHTML", "MSEdgeHTM",
+ * "FirefoxURL-308046B0AF4A39CB", "BraveHTML") into a source descriptor.
+ * Pure function so it can be tested without touching the registry.
+ */
+export function browserSourceFromProgId(progId) {
+  const raw = String(progId || '').trim();
+  if (!raw) return null;
+
+  const base = raw
+    .replace(/(?:html|htm|url|stable)(?:-[a-z0-9]+)?$/i, '')
+    .replace(/[^a-z0-9]/gi, '');
+  if (base.length < 2) return null;
+
+  let name = base[0].toUpperCase() + base.slice(1);
+  let token = base.toLowerCase();
+  if (token === 'msedge') {
+    name = 'Edge';
+    token = 'msedge';
+  }
+
+  const preset = SOURCE_PRESETS.find(
+    (p) =>
+      p.id.startsWith('browser-') &&
+      p.match.some((m) => m.replace(/\.exe$/, '') === token)
+  );
+
+  if (preset) {
+    return {
+      id: preset.id,
+      label: preset.label,
+      match: [...preset.match],
+      presetId: preset.id,
+      warning: preset.warning || BROWSER_WARNING,
+    };
+  }
+
+  return {
+    id: `browser-${slugify(name)}`,
+    label: `${name} (todas as abas)`,
+    match: [`${token}.exe`, token],
+    presetId: null,
+    warning: BROWSER_WARNING,
+  };
+}
+
+function readDefaultBrowserProgId() {
+  if (process.platform !== 'win32') return '';
+  try {
+    const out = execFileSync(
+      'reg',
+      [
+        'query',
+        'HKCU\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\http\\UserChoice',
+        '/v',
+        'ProgId',
+      ],
+      { encoding: 'utf8', timeout: 2000, windowsHide: true }
+    );
+    const match = /ProgId\s+REG_SZ\s+([^\r\n]+)/i.exec(out);
+    return match ? match[1].trim() : '';
+  } catch {
+    return '';
+  }
+}
+
+export function detectDefaultBrowserSource() {
+  return browserSourceFromProgId(readDefaultBrowserProgId());
+}
+
+/**
+ * Add the Windows default browser as an enabled source once. `detected` is
+ * injectable so tests never depend on the machine registry.
+ */
+export function ensureDefaultBrowserSource(detected = detectDefaultBrowserSource()) {
+  if (!detected) return { added: false, source: null };
+  if (getConfig().browserSourceSeeded === true) return { added: false, source: null };
+
+  const sources = getSources();
+  const alreadyThere = sources.some(
+    (s) => s.id === detected.id || s.match.some((m) => detected.match.includes(m))
+  );
+
+  let added = false;
+  if (!alreadyThere) {
+    const result = addSource(
+      detected.presetId
+        ? { id: detected.presetId }
+        : { id: detected.id, label: detected.label, match: detected.match }
+    );
+    if (!result.ok) return { added: false, source: null };
+    added = true;
+  }
+
+  updateConfig({ browserSourceSeeded: true });
+  return {
+    added,
+    existing: !added,
+    source: added ? { id: detected.id, label: detected.label } : null,
+  };
 }
 
 /** Presets not yet present in the allowlist, for the Settings page. */

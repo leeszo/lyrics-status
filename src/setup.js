@@ -2,7 +2,16 @@ import express from 'express';
 import { spawn } from 'child_process';
 import { join } from 'node:path';
 import { getToken, hasToken, saveToken, getConfig, updateConfig, getConfigDir } from './config.js';
-import { getSources, availablePresets, addSource, removeSource, setSourceEnabled } from './sources.js';
+import {
+  getSources,
+  availablePresets,
+  addSource,
+  removeSource,
+  setSourceEnabled,
+  isSourceEnabled,
+  isBrowserApp,
+  detectDefaultBrowserSource,
+} from './sources.js';
 import { openSettingsAppWindow } from './browser-app.js';
 import { getDetectedSessions } from './media.js';
 import { THEME_BACKGROUNDS } from './theme-assets.js';
@@ -970,7 +979,11 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
       border: 1px solid color-mix(in srgb, var(--neon-2) 26%, var(--line));
       border-radius: 6px;
       padding: 1px 6px;
-      word-break: break-all;
+    }
+    .note code { white-space: nowrap; }
+    .panel-sub code { word-break: break-all; }
+    @media (max-width: 760px) {
+      .note code { white-space: normal; word-break: break-all; }
     }
     .token-state {
       display: flex; align-items: center; gap: 10px;
@@ -984,6 +997,68 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
       box-shadow: inset 0 0 22px -16px var(--neon);
     }
     .token-state b.ok { color: var(--accent-text); }
+
+    /* ── Callouts (token local / fonte do navegador) ─────────────── */
+    .callout {
+      position: relative;
+      display: flex; align-items: flex-start; gap: 13px;
+      margin-top: 16px;
+      padding: 15px 17px 15px 15px;
+      border-radius: 16px;
+      border: 1px solid color-mix(in srgb, var(--neon) 34%, var(--line));
+      background:
+        radial-gradient(360px 130px at 0% 0%, color-mix(in srgb, var(--neon) 13%, transparent), transparent 74%),
+        radial-gradient(340px 140px at 100% 100%, color-mix(in srgb, var(--neon-2) 12%, transparent), transparent 74%),
+        linear-gradient(150deg, rgba(255, 255, 255, .04), transparent 42%),
+        rgba(10, 13, 20, .72);
+      backdrop-filter: blur(18px) saturate(140%);
+      box-shadow:
+        0 0 0 1px color-mix(in srgb, var(--neon-2) 14%, transparent),
+        0 0 28px -16px color-mix(in srgb, var(--neon) 72%, transparent),
+        inset 0 1px 0 rgba(255, 255, 255, .08);
+    }
+    .callout + .panel { margin-top: 14px; }
+    .callout-ico {
+      flex: 0 0 36px; width: 36px; height: 36px;
+      display: grid; place-items: center;
+      border-radius: 12px;
+      color: var(--accent-ink);
+      background: linear-gradient(140deg, var(--neon), var(--neon-2));
+      box-shadow: 0 0 20px -8px var(--neon), inset 0 1px 0 rgba(255, 255, 255, .35);
+    }
+    .callout-ico .ico-svg { width: 19px; height: 19px; stroke-width: 1.9; }
+    .callout-body { min-width: 0; }
+    .callout-title { font-size: 12.5px; font-weight: 750; line-height: 1.4; color: #f2f6fc; letter-spacing: .1px; }
+    .callout-text { margin-top: 5px; max-width: 96ch; font-size: 11.5px; line-height: 1.66; color: #a9b4c5; }
+    .callout-text + .callout-text { margin-top: 7px; }
+    .callout-text strong { color: #fff; font-weight: 650; }
+    .callout-text code {
+      font: 600 11px ui-monospace, Consolas, monospace;
+      color: var(--accent-text);
+      background: rgba(8, 10, 15, .78);
+      border: 1px solid color-mix(in srgb, var(--neon) 26%, var(--line));
+      border-radius: 6px;
+      padding: 1px 6px;
+      white-space: nowrap;
+    }
+    @media (max-width: 760px) {
+      .callout { flex-direction: column; gap: 10px; }
+      .callout-text { max-width: none; }
+      .callout-text code { white-space: normal; word-break: break-all; }
+    }
+    .callout.warn {
+      border-color: color-mix(in srgb, #e5a13b 40%, var(--line));
+      background:
+        radial-gradient(360px 130px at 0% 0%, rgba(229, 161, 59, .12), transparent 74%),
+        linear-gradient(150deg, rgba(255, 255, 255, .035), transparent 42%),
+        rgba(10, 13, 20, .72);
+      box-shadow: 0 0 26px -18px rgba(229, 161, 59, .8), inset 0 1px 0 rgba(255, 255, 255, .07);
+    }
+    .callout.warn .callout-ico {
+      color: #1c1305;
+      background: linear-gradient(140deg, #f0b95e, #c9872b);
+      box-shadow: 0 0 20px -8px rgba(229, 161, 59, .9), inset 0 1px 0 rgba(255, 255, 255, .3);
+    }
 
     /* ── Help / steps ─────────────────────────────────────────────── */
     .steps-list { list-style: none; display: flex; flex-direction: column; gap: 10px; counter-reset: step; }
@@ -1126,6 +1201,8 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
     <symbol id="i-store" viewBox="0 0 24 24"><path d="M4 10v10h16V10M3 10l2-6h14l2 6a3 3 0 0 1-5 1 3 3 0 0 1-4 0 3 3 0 0 1-4 0 3 3 0 0 1-5-1Z"/><path d="M9 20v-6h6v6"/></symbol>
     <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
     <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3M13 15h4"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4.4 3 7.4 7 9 4-1.6 7-4.6 7-9V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.4 4 5.6 4 9s-1.5 6.6-4 9c-2.5-2.4-4-5.6-4-9s1.5-6.6 4-9Z"/></symbol>
   </svg>
   <div class="app">
     <aside class="sidebar">
@@ -1255,8 +1332,17 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
         <header class="pane-head">
           <div class="eyebrow">Conexão</div>
           <h1>Token do <span class="grad">Discord</span></h1>
-          <p>Necessário para escrever no seu status. Fica salvo apenas neste computador.</p>
+          <p>O login por token é o que autoriza o app a escrever no seu status. Ele fica salvo <strong>somente neste computador</strong>.</p>
         </header>
+
+        <div class="callout" id="token-privacy">
+          <span class="callout-ico"><svg class="ico-svg" aria-hidden="true"><use href="#i-shield"></use></svg></span>
+          <div class="callout-body">
+            <div class="callout-title">Seu token nunca sai da sua máquina</div>
+            <div class="callout-text">O Lyrics Status não tem servidor, conta nem telemetria. O token é gravado apenas em <code>%APPDATA%\\lyrics-status\\config.json</code> e a única coisa que o usa é a conexão direta com <strong>discord.com</strong>, por HTTPS, para publicar suas letras. Nada é enviado, copiado ou registrado em outro lugar — nem pelo projeto.</div>
+            <div class="callout-text"><strong>Trate o token como uma senha:</strong> nunca cole em sites, bots ou mensagens. Quem tem o token pode controlar a sua conta.</div>
+          </div>
+        </div>
 
         <div class="panel">
           <div class="token-state" id="token-state">Verificando configuração…</div>
@@ -1271,7 +1357,7 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
           </div>
           <div class="flash" id="token-error"></div>
           <p class="note">
-            Discord no navegador → <code>F12</code> → aba <strong>Network</strong> → qualquer request →
+            Como obter: Discord no navegador → <code>F12</code> → aba <strong>Network</strong> → qualquer request →
             <strong>Request Headers</strong> → <code>Authorization</code>.
             O token fica só em <code>%APPDATA%\\lyrics-status\\config.json</code> e vai apenas para a API do Discord.
           </p>
@@ -1282,8 +1368,17 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
         <header class="pane-head">
           <div class="eyebrow">Fontes</div>
           <h1>Fontes de <span class="grad">mídia</span></h1>
-          <p>Só o player cujo ID de app estiver na lista pode virar status. <strong>O Spotify já vem habilitado</strong> e os demais são ignorados — sem fallback para “qualquer player aberto”. Ligue apenas as fontes que você usa.</p>
+          <p>Só o player cujo ID de app estiver na lista pode virar status. <strong>O Spotify e o seu navegador padrão já vêm habilitados</strong>; os demais só entram se você ligar — sem fallback para “qualquer player aberto”.</p>
         </header>
+
+        <div class="callout" id="browser-source-tip">
+          <span class="callout-ico"><svg class="ico-svg" aria-hidden="true"><use href="#i-globe"></use></svg></span>
+          <div class="callout-body">
+            <div class="callout-title">Ouvindo Spotify no navegador? A fonte do navegador precisa estar ligada</div>
+            <div class="callout-text">O Windows trata o navegador como um player separado do app do Spotify. Se você escuta Spotify Web (ou YouTube Music) no <strong id="default-browser-name">navegador</strong>, a fonte <strong>desse navegador</strong> precisa estar ativa — senão o Lyrics Status vê o áudio, mas não publica a letra. O seu navegador padrão já vem habilitado na primeira execução; se você o removeu, adicione de novo em <strong>Adicionar fonte pronta</strong>.</div>
+            <div class="callout-text"><strong>Atenção honesta:</strong> o navegador reporta todas as abas como uma sessão só. Se outra aba estiver com áudio, ela também pode virar status. Apps de desktop (Spotify, Deezer, TIDAL) ficam isolados.</div>
+          </div>
+        </div>
 
         <div class="panel">
           <div class="panel-title">Fontes cadastradas <span class="mini" id="sources-mini">—</span></div>
@@ -1321,8 +1416,16 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
         <header class="pane-head">
           <div class="eyebrow">Ao vivo</div>
           <h1>Players <span class="grad">detectados</span></h1>
-          <p>O Windows lista aqui todo app com sessão de mídia aberta. Clique em <strong>Usar como fonte</strong> para preencher o ID automaticamente.</p>
+          <p>O Windows lista aqui todo app com sessão de mídia aberta. Se a linha que está tocando for um navegador, clique em <strong>Habilitar fonte</strong> — é o passo que muita gente esquece.</p>
         </header>
+
+        <div class="callout" id="players-source-tip">
+          <span class="callout-ico"><svg class="ico-svg" aria-hidden="true"><use href="#i-headphones"></use></svg></span>
+          <div class="callout-body">
+            <div class="callout-title">Fonte do navegador: o passo que muita gente esquece</div>
+            <div class="callout-text">Se você ouve Spotify pelo navegador (Brave, Chrome, Edge…), o player que aparece aqui é o <strong>navegador</strong>, não o Spotify. Ele precisa estar nas fontes ativas para as letras serem publicadas. O botão <strong>Habilitar fonte</strong> resolve em um clique.</div>
+          </div>
+        </div>
 
         <div class="panel">
           <div class="row" style="justify-content:space-between;margin-bottom:12px">
@@ -1443,6 +1546,7 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
       presets: [],
       suggestions: [],
       detected: [],
+      defaultBrowser: null,
       tokenConfigured: false,
       prefs: Object.assign({}, PREF_DEFAULTS),
     };
@@ -1825,6 +1929,13 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
       if (Array.isArray(data.suggestions)) state.suggestions = data.suggestions;
       if (typeof data.tokenConfigured === 'boolean') state.tokenConfigured = data.tokenConfigured;
       if (data.preferences) applyPrefs(data.preferences);
+      if (data.defaultBrowser && data.defaultBrowser.label) {
+        state.defaultBrowser = data.defaultBrowser;
+        const nameEl = document.getElementById('default-browser-name');
+        if (nameEl) {
+          nameEl.textContent = String(data.defaultBrowser.label).replace(/\\s*\\(todas as abas\\)\\s*$/i, '');
+        }
+      }
 
       const tokenBox = document.getElementById('token-state');
       if (tokenBox) {
@@ -1850,14 +1961,19 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
         const active = s.enabled
           ? '<span class="tag">ativo</span>'
           : '<span class="tag off">desligado</span>';
+        const browserTag = s.browser ? ' <span class="tag">navegador</span>' : '';
+        const browserWarn = s.browser
+          ? '<div class="warn">Aceita áudio de qualquer aba do navegador, não só do Spotify Web.</div>'
+          : '';
         const toggleLabel = s.enabled ? 'Desligar' : 'Ligar';
         const toggleClass = s.enabled ? 'ghost small on' : 'ghost small';
         return (
           '<div class="card-row">' +
             '<span class="dot' + (s.enabled ? '' : ' off') + '"></span>' +
             '<div class="body">' +
-              '<div class="name">' + esc(s.label) + ' ' + active + '</div>' +
+              '<div class="name">' + esc(s.label) + ' ' + active + browserTag + '</div>' +
               '<div class="chips">' + chips(s.match) + '</div>' +
+              browserWarn +
             '</div>' +
             '<div class="row">' +
               '<button class="' + toggleClass + '" type="button" onclick="toggleSource(' + i + ')">' + toggleLabel + '</button>' +
@@ -1929,15 +2045,31 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
         const playing = s.isPlaying
           ? '<span class="tag live">tocando</span>'
           : '<span class="tag off">parado</span>';
+        const browser = s.browser ? ' <span class="tag">navegador</span>' : '';
+        const inSources = s.enabled
+          ? ' <span class="tag">nas fontes</span>'
+          : ' <span class="tag off">fora das fontes</span>';
         const track = [s.title, s.artist].filter(Boolean).join(' — ');
+        const hint = s.isPlaying && !s.enabled
+          ? '<div class="warn">' +
+              (s.browser
+                ? 'Se este navegador está tocando Spotify para você, habilite a fonte para as letras aparecerem.'
+                : 'Este player está tocando, mas a fonte não está ativa.') +
+            '</div>'
+          : '';
+        const actions = s.enabled
+          ? '<button class="ghost small" type="button" onclick="useDetected(' + i + ')">Usar ID</button>'
+          : '<button class="small" type="button" onclick="enableDetected(' + i + ')">Habilitar fonte</button>' +
+            '<button class="ghost small" type="button" onclick="useDetected(' + i + ')">Usar ID</button>';
         return (
           '<div class="card-row">' +
             '<span class="dot' + (s.isPlaying ? '' : ' off') + '"></span>' +
             '<div class="body">' +
-              '<div class="name">' + esc(s.sourceApp) + ' ' + playing + '</div>' +
+              '<div class="name">' + esc(s.sourceApp) + ' ' + playing + browser + inSources + '</div>' +
               '<div class="track">' + esc(track || 'Sem metadados') + '</div>' +
+              hint +
             '</div>' +
-            '<button class="ghost small" type="button" onclick="useDetected(' + i + ')">Usar como fonte</button>' +
+            '<div class="row">' + actions + '</div>' +
           '</div>'
         );
       }).join('');
@@ -1960,6 +2092,26 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
       }
       state.detected = data.sessions;
       renderDetected();
+    }
+
+    async function enableDetected(i) {
+      const session = state.detected[i];
+      if (!session) return;
+      const rawName = String(session.sourceApp || '')
+        .split('!')[0]
+        .split('_')[0]
+        .replace(/\\.exe$/i, '');
+      const base = rawName || session.sourceApp;
+      const label = (session.browser ? base + ' (navegador)' : base).slice(0, 40);
+      const data = await api('/api/sources', {
+        action: 'add',
+        label: label,
+        match: [session.sourceApp],
+      });
+      if (await refreshSources(data)) {
+        flash('sources-ok', 'Fonte habilitada. Se o player está tocando, as letras já podem ser publicadas.');
+        loadDetected(false);
+      }
     }
 
     function useDetected(i) {
@@ -2322,13 +2474,14 @@ const THEME_BG_BUFFERS = Object.fromEntries(
   ])
 );
 
-function buildStatePayload() {
+function buildStatePayload(defaultBrowser = null) {
   return {
     ok: true,
     tokenConfigured: hasToken(),
     sources: getSources(),
     presets: availablePresets(),
     suggestions: getSuggestions(),
+    defaultBrowser: defaultBrowser || null,
     preferences: getPreferences(),
     themes: THEMES.map((t) => ({ id: t.id, label: t.label, category: t.category })),
   };
@@ -2473,6 +2626,10 @@ export function startSettingsServer(options = {}) {
 
     let httpServer = null;
     const finishWaiters = new Set();
+    let defaultBrowser = null;
+    try {
+      defaultBrowser = detectDefaultBrowserSource();
+    } catch {}
 
     const controller = {
       url: '',
@@ -2552,7 +2709,7 @@ export function startSettingsServer(options = {}) {
       return res.type('html').send(html);
     });
 
-    app.get('/api/state', (_req, res) => res.json(buildStatePayload()));
+    app.get('/api/state', (_req, res) => res.json(buildStatePayload(defaultBrowser)));
 
     // ── Lifecycle: health, reopen window, quit ───────────────────────────────
     app.get('/api/health', (_req, res) =>
@@ -2631,6 +2788,8 @@ export function startSettingsServer(options = {}) {
             title: s.title,
             artist: s.artist,
             isPlaying: s.isPlaying,
+            browser: isBrowserApp(s.sourceApp),
+            enabled: isSourceEnabled(s.sourceApp),
           })),
         });
       } catch (err) {
@@ -2689,7 +2848,7 @@ export function startSettingsServer(options = {}) {
         }
 
         if (!result.ok) return res.json({ ok: false, error: result.error });
-        return res.json(buildStatePayload());
+        return res.json(buildStatePayload(defaultBrowser));
       } catch (err) {
         return res.json({ ok: false, error: err.message });
       }
@@ -2736,7 +2895,7 @@ export function startSettingsServer(options = {}) {
 
         const list = saveSuggestions(current.filter((s) => s.id !== id));
         return res.json({
-          ...buildStatePayload(),
+          ...buildStatePayload(defaultBrowser),
           suggestions: list,
           message: `“${entry.name}” virou fonte habilitada.`,
         });

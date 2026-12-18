@@ -249,3 +249,18 @@ test('Ajustes tem segundo plano, sair com confirmacao e nao troca a tela por Tud
   assert.doesNotMatch(SETUP_HTML, /Tudo pronto/);
   assert.doesNotMatch(SETUP_HTML, /Pode fechar esta aba/);
 });
+
+test('Ajustes destacam token local e a fonte do navegador', () => {
+  assert.match(SETUP_HTML, /id="token-privacy"/);
+  assert.match(SETUP_HTML, /Seu token nunca sai da sua máquina/);
+  assert.match(SETUP_HTML, /não tem servidor, conta nem telemetria/);
+  assert.match(SETUP_HTML, /id="browser-source-tip"/);
+  assert.match(SETUP_HTML, /A fonte do navegador precisa estar ligada/);
+  assert.match(SETUP_HTML, /id="default-browser-name"/);
+  assert.match(SETUP_HTML, /id="players-source-tip"/);
+  assert.match(SETUP_HTML, /Habilitar fonte/);
+  assert.match(SETUP_HTML, /enableDetected/);
+  assert.match(SETUP_HTML, /<symbol id="i-shield"/);
+  assert.match(SETUP_HTML, /<symbol id="i-globe"/);
+  assert.doesNotMatch(SETUP_HTML, /\p{Extended_Pictographic}/u, 'não deve haver emoji nos callouts');
+});

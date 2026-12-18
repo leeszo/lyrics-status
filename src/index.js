@@ -4,7 +4,7 @@ import { getLyrics } from './lyrics.js';
 import { setCustomStatus, clearCustomStatus, onUnauthorized } from './status.js';
 import { LyricScheduler } from './scheduler.js';
 import { getToken, clearToken } from './config.js';
-import { getEnabledSources } from './sources.js';
+import { getEnabledSources, ensureDefaultBrowserSource } from './sources.js';
 import {
   startSettingsServer,
   closeSettingsServer,
@@ -280,6 +280,16 @@ async function main() {
     console.log('[Setup] --reset: limpando token e abrindo Ajustes…');
     clearToken();
   }
+
+  // First start after this version: Spotify can be played in a browser tab,
+  // and Windows reports that as the browser. Enable the default browser next to
+  // Spotify once; after that the user is free to disable or remove it.
+  try {
+    const browserSource = ensureDefaultBrowserSource();
+    if (browserSource.added && browserSource.source) {
+      console.log(`[Fontes] Navegador padrão habilitado como fonte: ${browserSource.source.label}`);
+    }
+  } catch {}
 
   // Register 401 handler — stop everything, reopen the Settings window, then
   // resume as soon as a new token is confirmed. Reuses the same server.

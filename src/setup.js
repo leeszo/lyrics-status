@@ -92,6 +92,19 @@ const THEME_CLIENT_META = JSON.stringify(
   }))
 ).replace(/</g, '\\u003c');
 
+// Apenas os temas principais aparecem na galeria dos Ajustes; o catálogo
+// completo (38) fica na loja de temas (/themes).
+const FEATURED_THEME_IDS = [
+  'midnight',
+  'aurora',
+  'gojo',
+  'akame',
+  'toji-fushiguro',
+  'nerv',
+  'sword-art',
+  'miku',
+];
+
 // ── Suggestions store ─────────────────────────────────────────────────────────
 // Local only. Nothing is uploaded anywhere: the box exists so the user can park
 // "I want lyrics from <site> too" and promote it to a real source later.
@@ -1121,6 +1134,7 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
         <div class="panel">
           <div class="panel-title">Galeria de temas <span class="mini" id="theme-current">Midnight</span><a class="title-link" href="/themes"><svg class="ico-svg" aria-hidden="true"><use href="#i-store"></use></svg> Abrir loja de temas</a></div>
           <div class="theme-grid" id="themes"></div>
+          <p class="note" id="themes-note" style="margin-top:12px"></p>
         </div>
 
         <div class="panel">
@@ -1358,6 +1372,7 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
 
   <script>
     const THEME_META = ${THEME_CLIENT_META};
+    const FEATURED_THEME_IDS = ${JSON.stringify(FEATURED_THEME_IDS)};
     const PREF_DEFAULTS = {
       theme: 'midnight',
       background: true,
@@ -1598,7 +1613,24 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
     function renderThemes() {
       const box = document.getElementById('themes');
       if (!box) return;
-      box.innerHTML = THEME_META.map(function (t) {
+      const currentId = state.prefs.theme;
+      let list = THEME_META.filter(function (t) {
+        return FEATURED_THEME_IDS.indexOf(t.id) !== -1;
+      });
+      const currentInList = list.some(function (t) { return t.id === currentId; });
+      if (!currentInList && currentId) {
+        const current = themeMeta(currentId);
+        if (current) list = [current].concat(list);
+      }
+      const note = document.getElementById('themes-note');
+      if (note) {
+        note.textContent =
+          'Mostrando ' + list.length + ' tema' + (list.length === 1 ? '' : 's') +
+          ' principal' + (list.length > 1 ? 'is' : '') +
+          ' — os outros ' + Math.max(0, THEME_META.length - list.length) +
+          ' ficam na loja de temas.';
+      }
+      box.innerHTML = list.map(function (t) {
         const selected = t.id === state.prefs.theme;
         return (
           '<div class="theme-card' + (selected ? ' is-active' : '') + '">' +

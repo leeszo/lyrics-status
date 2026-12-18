@@ -10,8 +10,9 @@
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-5865f2?style=for-the-badge&logo=windows11&logoColor=white)](https://www.microsoft.com/windows)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D18-0b1418?style=for-the-badge&logo=nodedotjs&logoColor=9cf0bc)](https://nodejs.org)
 [![Temas](https://img.shields.io/badge/loja-38%20temas-9cf0bc?style=for-the-badge&labelColor=0b1418)](#loja-de-temas)
+[![Baixar exe](https://img.shields.io/badge/baixar-lyrics--status.exe-5865f2?style=for-the-badge&logo=github)](https://github.com/leeszo/lyrics-status/releases/latest)
 
-[Visão geral](#visão-geral) · [Capturas](#capturas-de-tela) · [Download](#download-e-uso) · [Como funciona](#como-funciona) · [Fontes](#fontes-de-mídia-allowlist) · [Build](#build-do-exe) · [Licença](#créditos-e-licença)
+[Baixar e usar](#baixar-e-usar) · [Visão geral](#visão-geral) · [Capturas](#capturas-de-tela) · [Como funciona](#como-funciona) · [Fontes](#fontes-de-mídia-allowlist) · [Build](#build-do-exe) · [Licença](#créditos-e-licença)
 
 </div>
 
@@ -58,8 +59,8 @@ servida em `http://localhost`, uma **allowlist de fontes de mídia** e uma
 - **Letras em tempo real** — cada linha é disparada no timestamp exato do LRC.
 - **Fila que não perde linhas** — em rate limit, a mesma linha é tentada de novo
   em vez de ser descartada.
-- **Foco no Spotify** — leitura via Windows SMTC, funciona com conta gratuita e
-  não precisa de API key.
+- **Spotify e navegador padrão** — leitura via Windows SMTC; o Spotify e o
+  navegador que abre os Ajustes já vêm habilitados, sem API key.
 - **Allowlist de fontes** — só o player permitido vira status; nada de fallback
   silencioso para "qualquer app aberto".
 - **Ajustes modernos em PT-BR** — abas de Aparência, Token, Fontes, Players,
@@ -76,28 +77,46 @@ servida em `http://localhost`, uma **allowlist de fontes de mídia** e uma
 
 ---
 
-## Download e uso
+## Baixar e usar
 
-1. Baixe o `lyrics-status.exe` na página de [Releases](../../releases) (ou compile
-   você mesmo com `npm run build`).
-2. Execute o `lyrics-status.exe`. Na primeira vez, o navegador abre os Ajustes em
-   `http://localhost` (se a porta 80 estiver ocupada, o app usa `6768` e depois
-   uma porta livre).
-3. Cole seu token de usuário do Discord na aba **Token** e salve.
-4. Escolha um tema na aba **Aparência** ou abra a **loja de temas**.
-5. Dê play no Spotify e pronto: a letra aparece no seu status personalizado.
+**Baixe o executável aqui:** [lyrics-status.exe — última versão](https://github.com/leeszo/lyrics-status/releases/latest).
+É um arquivo único para Windows 10/11; não precisa instalar Node.js nem nada.
 
-> **Como funciona depois da primeira vez:** com o token já salvo, abrir o
-> `lyrics-status.exe` apenas inicia o monitoramento e mostra os logs em uma
-> janela de console — o navegador não abre sozinho. Para reabrir os Ajustes,
-> execute `lyrics-status.exe --settings` (ou `npm run settings` no projeto).
-> Mantenha apenas uma instância aberta; fechar o console encerra o app.
+1. Baixe o `lyrics-status.exe` na página de Releases.
+2. Dê dois cliques no `lyrics-status.exe`. Na primeira vez, o navegador abre os
+   Ajustes em `http://localhost` (se a porta 80 estiver ocupada, o app usa
+   `6768` e depois uma porta livre).
+3. Na aba **Token**, cole seu token do Discord, salve e clique em
+   **Concluir e iniciar o app**.
+4. (Opcional) Escolha um tema na aba **Aparência** ou na loja de temas.
+5. Dê play no Spotify ou no seu navegador padrão — os dois já vêm habilitados —
+   e a letra aparece no status do Discord.
+
+O app fica rodando em uma janela de console; pode minimizar (fechar o console
+encerra o app).
+
+**Para abrir os Ajustes de novo depois:**
+
+```powershell
+lyrics-status.exe --settings
+```
+
+> Com o token já salvo, abrir o `.exe` normalmente só inicia o monitoramento e
+> mostra os logs no console — o navegador não abre sozinho. Mantenha apenas uma
+> instância aberta.
+
+> **Aviso do Windows:** o executável não tem assinatura digital, então o
+> SmartScreen pode pedir confirmação. Clique em **Mais informações** e depois
+> em **Executar assim mesmo**.
 
 O arquivo de configuração fica em:
 
 ```
 %APPDATA%\lyrics-status\config.json
 ```
+
+Se preferir rodar do código-fonte ou compilar, veja [Rodando do código](#rodando-do-código)
+e [Build do `.exe`](#build-do-exe).
 
 ---
 

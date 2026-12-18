@@ -15,6 +15,10 @@ function configDir() {
   return join(appDataRoot(), APP_DIR_NAME);
 }
 
+export function getConfigDir() {
+  return configDir();
+}
+
 function configFile() {
   return join(configDir(), 'config.json');
 }

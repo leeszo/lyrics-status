@@ -59,8 +59,8 @@ servida em `http://localhost`, uma **allowlist de fontes de mídia** e uma
 - **Letras em tempo real** — cada linha é disparada no timestamp exato do LRC.
 - **Fila que não perde linhas** — em rate limit, a mesma linha é tentada de novo
   em vez de ser descartada.
-- **Spotify e navegador padrão** — leitura via Windows SMTC; o Spotify e o
-  navegador que abre os Ajustes já vêm habilitados, sem API key.
+- **Spotify por padrão** — leitura via Windows SMTC, sem API key. Outros
+  players ou navegadores só entram se você liberar em **Players**.
 - **Allowlist de fontes** — só o player permitido vira status; nada de fallback
   silencioso para "qualquer app aberto".
 - **Ajustes modernos em PT-BR** — abas de Aparência, Token, Fontes, Players,
@@ -83,14 +83,14 @@ servida em `http://localhost`, uma **allowlist de fontes de mídia** e uma
 É um arquivo único para Windows 10/11; não precisa instalar Node.js nem nada.
 
 1. Baixe o `lyrics-status.exe` na página de Releases.
-2. Dê dois cliques no `lyrics-status.exe`. Na primeira vez, o navegador abre os
-   Ajustes em `http://localhost` (se a porta 80 estiver ocupada, o app usa
-   `6768` e depois uma porta livre).
+2. Dê dois cliques no `lyrics-status.exe`. Na primeira vez, os Ajustes abrem em
+   `http://localhost` (se a porta 80 estiver ocupada, o app usa `6768` e depois
+   uma porta livre). Em navegadores Chromium (Chrome, Edge, Brave, Vivaldi,
+   Opera) a página abre em uma janela própria, sem barra de endereço.
 3. Na aba **Token**, cole seu token do Discord, salve e clique em
    **Concluir e iniciar o app**.
 4. (Opcional) Escolha um tema na aba **Aparência** ou na loja de temas.
-5. Dê play no Spotify ou no seu navegador padrão — os dois já vêm habilitados —
-   e a letra aparece no status do Discord.
+5. Dê play no Spotify e a letra aparece no status do Discord.
 
 O app fica rodando em uma janela de console; pode minimizar (fechar o console
 encerra o app).
@@ -229,18 +229,15 @@ requisições externas em tempo de execução.
 ## Fontes de mídia (allowlist)
 
 O Lyrics Status não usa "qualquer player ativo": ele só transmite sessões cujo app
-id esteja na lista `sources` do config local. Na primeira execução, o **Spotify**
-e o **navegador padrão do Windows** (o mesmo que abre os Ajustes em
-`http://localhost`) já vêm habilitados. Ao abrir os Ajustes com `--settings`, se
-o navegador padrão ainda não estiver na lista, ele é adicionado e habilitado
-automaticamente.
+id esteja na lista `sources` do config local. Na primeira execução, apenas o
+**Spotify** vem habilitado.
 
 Para liberar outro player ou site:
 
 1. Dê play em algo nesse player.
 2. Abra os Ajustes (`lyrics-status.exe --settings` ou `npm run settings`) e vá em **Players**.
 3. Clique em **Usar como fonte** na linha correspondente e adicione a fonte.
-4. Se quiser, desligue o Spotify ou o navegador na lista de **Fontes**.
+4. Se quiser, desligue o Spotify na lista de **Fontes**.
 
 > **Atenção honesta:** navegadores (Chrome, Edge, Firefox, Opera, Vivaldi e
 > outros) reportam uma única sessão para todas as abas. Liberar um navegador
@@ -257,6 +254,11 @@ powershell -ExecutionPolicy Bypass -File scripts\debug-smtc.ps1
 Sessões bloqueadas são ignoradas em silêncio por padrão; rode com `--verbose`
 (ou `DEBUG_SOURCES=1`) para ver o que foi descartado e por que o status está
 vazio.
+
+> **Janela dos Ajustes:** em navegadores Chromium, `--settings` abre os Ajustes
+> em uma janela própria (modo app). Para abrir em uma aba normal, use
+> `lyrics-status.exe --settings --browser-tab` ou defina
+> `LYRICS_STATUS_APP_WINDOW=0`.
 
 ---
 

@@ -1,14 +1,9 @@
 import express from 'express';
 import { spawn } from 'child_process';
-import { getToken, hasToken, saveToken, getConfig, updateConfig } from './config.js';
-import {
-  getSources,
-  availablePresets,
-  addSource,
-  removeSource,
-  setSourceEnabled,
-  ensureDefaultBrowserSource,
-} from './sources.js';
+import { join } from 'node:path';
+import { getToken, hasToken, saveToken, getConfig, updateConfig, getConfigDir } from './config.js';
+import { getSources, availablePresets, addSource, removeSource, setSourceEnabled } from './sources.js';
+import { openSettingsAppWindow } from './browser-app.js';
 import { getDetectedSessions } from './media.js';
 import { THEME_BACKGROUNDS } from './theme-assets.js';
 import {
@@ -2033,6 +2028,17 @@ function openBrowser(url) {
     return;
   }
   if (process.platform === 'win32') {
+    // Prefer a chromeless app window when the default browser is Chromium-based
+    // (Chrome, Edge, Brave, Vivaldi, Opera...). Firefox and others fall back to
+    // a normal tab. Set LYRICS_STATUS_APP_WINDOW=0 to always use a normal tab.
+    const appWindow =
+      process.env.LYRICS_STATUS_APP_WINDOW !== '0' && !process.argv.includes('--browser-tab');
+    if (appWindow) {
+      try {
+        const profileDir = join(getConfigDir(), 'app-window');
+        if (openSettingsAppWindow(url, { profileDir })) return;
+      } catch {}
+    }
     spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore' }).unref();
   } else {
     const cmd = process.platform === 'darwin' ? 'open' : 'xdg-open';
@@ -2046,15 +2052,6 @@ function openBrowser(url) {
  */
 export function runSetup() {
   return new Promise((resolve) => {
-    // First-run setup (and --settings) opens the default browser, so make sure
-    // that browser is allowed alongside Spotify without manual configuration.
-    try {
-      const browser = ensureDefaultBrowserSource();
-      if (browser.added) {
-        console.log(`[Setup] Navegador padrão detectado — fonte adicionada: ${browser.source.label}`);
-      }
-    } catch {}
-
     const app = express();
     // Custom background images are sent as data URLs from the settings page.
     app.use(express.json({ limit: '3mb' }));

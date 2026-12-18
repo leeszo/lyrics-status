@@ -1,6 +1,6 @@
 {
   "name": "lyrics-status",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "description": "Letras do Spotify em tempo real no status do Discord, com Ajustes em PT-BR e loja de temas.",
   "type": "module",
   "main": "src/index.js",
@@ -39,6 +39,7 @@
   },
   "devDependencies": {
     "@yao-pkg/pkg": "^5.11.5",
-    "esbuild": "^0.25.0"
+    "esbuild": "^0.25.0",
+    "resedit": "^3.1.1"
   }
 }

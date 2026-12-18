@@ -87,6 +87,12 @@ servida em `http://localhost`, uma **allowlist de fontes de mídia** e uma
 4. Escolha um tema na aba **Aparência** ou abra a **loja de temas**.
 5. Dê play no Spotify e pronto: a letra aparece no seu status personalizado.
 
+> **Como funciona depois da primeira vez:** com o token já salvo, abrir o
+> `lyrics-status.exe` apenas inicia o monitoramento e mostra os logs em uma
+> janela de console — o navegador não abre sozinho. Para reabrir os Ajustes,
+> execute `lyrics-status.exe --settings` (ou `npm run settings` no projeto).
+> Mantenha apenas uma instância aberta; fechar o console encerra o app.
+
 O arquivo de configuração fica em:
 
 ```
@@ -332,6 +338,11 @@ token foi salvo. Rode com `--verbose` para ver sessões ignoradas.
 **A letra está errada ou não aparece.**
 O LRCLIB pode não ter a faixa. Nesse caso o status mostra uma prévia com o nome
 da música e do artista.
+
+**Por que abrir o `.exe` só mostra uma janela de console?**
+Porque o token já está salvo: o app está monitorando as fontes habilitadas e
+mostrando os logs. O navegador com os Ajustes só abre na primeira execução (sem
+token) ou quando você roda `lyrics-status.exe --settings`.
 
 **Como resetar o token?**
 Apague `%APPDATA%\lyrics-status\config.json` e abra o app de novo, ou rode com

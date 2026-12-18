@@ -210,20 +210,24 @@ requisições externas em tempo de execução.
 ## Fontes de mídia (allowlist)
 
 O Lyrics Status não usa "qualquer player ativo": ele só transmite sessões cujo app
-id esteja na lista `sources` do config local. Na primeira execução, apenas o
-**Spotify** vem habilitado.
+id esteja na lista `sources` do config local. Na primeira execução, o **Spotify**
+e o **navegador padrão do Windows** (o mesmo que abre os Ajustes em
+`http://localhost`) já vêm habilitados. Ao abrir os Ajustes com `--settings`, se
+o navegador padrão ainda não estiver na lista, ele é adicionado e habilitado
+automaticamente.
 
 Para liberar outro player ou site:
 
 1. Dê play em algo nesse player.
 2. Abra os Ajustes (`lyrics-status.exe --settings` ou `npm run settings`) e vá em **Players**.
 3. Clique em **Usar como fonte** na linha correspondente e adicione a fonte.
-4. Se quiser, desligue o Spotify na lista de **Fontes**.
+4. Se quiser, desligue o Spotify ou o navegador na lista de **Fontes**.
 
-> **Atenção honesta:** navegadores (Chrome, Edge e Firefox) reportam uma única
-> sessão para todas as abas. Liberar um navegador aceita áudio de qualquer aba,
-> porque o SMTC não separa por site. Apps de desktop (Spotify, Deezer, TIDAL,
-> Apple Music) expõem um app id próprio e ficam isolados.
+> **Atenção honesta:** navegadores (Chrome, Edge, Firefox, Opera, Vivaldi e
+> outros) reportam uma única sessão para todas as abas. Liberar um navegador
+> aceita áudio de qualquer aba, porque o SMTC não separa por site. Apps de
+> desktop (Spotify, Deezer, TIDAL, Apple Music) expõem um app id próprio e ficam
+> isolados.
 
 Para descobrir o app id exato de um player:
 

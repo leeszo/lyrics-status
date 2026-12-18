@@ -1,7 +1,14 @@
 import express from 'express';
 import { spawn } from 'child_process';
 import { getToken, hasToken, saveToken, getConfig, updateConfig } from './config.js';
-import { getSources, availablePresets, addSource, removeSource, setSourceEnabled } from './sources.js';
+import {
+  getSources,
+  availablePresets,
+  addSource,
+  removeSource,
+  setSourceEnabled,
+  ensureDefaultBrowserSource,
+} from './sources.js';
 import { getDetectedSessions } from './media.js';
 import { THEME_BACKGROUNDS } from './theme-assets.js';
 import {
@@ -2039,6 +2046,15 @@ function openBrowser(url) {
  */
 export function runSetup() {
   return new Promise((resolve) => {
+    // First-run setup (and --settings) opens the default browser, so make sure
+    // that browser is allowed alongside Spotify without manual configuration.
+    try {
+      const browser = ensureDefaultBrowserSource();
+      if (browser.added) {
+        console.log(`[Setup] Navegador padrão detectado — fonte adicionada: ${browser.source.label}`);
+      }
+    } catch {}
+
     const app = express();
     // Custom background images are sent as data URLs from the settings page.
     app.use(express.json({ limit: '3mb' }));

@@ -1,0 +1,9 @@
+.env
+.tokens.json
+node_modules/
+dist/
+*.log
+Thumbs.db
+.DS_Store
+
+/lyrics-status.exe

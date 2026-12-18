@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="Lyrics Status">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#070a10"/>
+      <stop offset="0.55" stop-color="#111a2a"/>
+      <stop offset="1" stop-color="#0b1418"/>
+    </linearGradient>
+    <radialGradient id="glowA" cx="0.18" cy="0.1" r="0.7">
+      <stop offset="0" stop-color="#1ed760" stop-opacity="0.42"/>
+      <stop offset="1" stop-color="#1ed760" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowB" cx="0.9" cy="0.9" r="0.7">
+      <stop offset="0" stop-color="#5865f2" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#5865f2" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9cf0bc"/>
+      <stop offset="0.5" stop-color="#1ed760"/>
+      <stop offset="1" stop-color="#5865f2"/>
+    </linearGradient>
+    <linearGradient id="title" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.55" stop-color="#c9f7dc"/>
+      <stop offset="1" stop-color="#b7bdff"/>
+    </linearGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="9"/>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="320" rx="28" fill="url(#bg)"/>
+  <rect width="1200" height="320" rx="28" fill="url(#glowA)"/>
+  <rect width="1200" height="320" rx="28" fill="url(#glowB)"/>
+  <g opacity="0.35" stroke="#9fb4d0" stroke-width="1">
+    <path d="M0 80h1200M0 160h1200M0 240h1200" opacity="0.12"/>
+    <path d="M200 0v320M400 0v320M600 0v320M800 0v320M1000 0v320" opacity="0.08"/>
+  </g>
+
+  <g transform="translate(150 160)">
+    <circle r="104" fill="#0a1018" stroke="#1e2a3a" stroke-width="2" opacity="0.9"/>
+    <circle r="104" fill="none" stroke="url(#ring)" stroke-width="2.5" opacity="0.3" filter="url(#soft)"/>
+    <ellipse rx="118" ry="46" fill="none" stroke="url(#ring)" stroke-width="3" opacity="0.8" transform="rotate(-22)"/>
+    <ellipse rx="88" ry="88" fill="none" stroke="#2b3a52" stroke-width="1.5" stroke-dasharray="4 10" opacity="0.85"/>
+    <circle cx="104" cy="-42" r="7" fill="#b7bdff"/>
+    <circle cx="104" cy="-42" r="13" fill="#5865f2" opacity="0.35" filter="url(#soft)"/>
+    <g transform="translate(-26 -30)">
+      <path d="M22 8v58l58-14V4L22 8Z" fill="none" stroke="url(#ring)" stroke-width="5" stroke-linejoin="round"/>
+      <circle cx="6" cy="72" r="15" fill="url(#ring)"/>
+      <circle cx="64" cy="54" r="15" fill="url(#ring)"/>
+      <path d="M22 26l58-14" stroke="#b7bdff" stroke-width="4" stroke-linecap="round" opacity="0.8"/>
+    </g>
+  </g>
+
+  <g font-family="'Segoe UI', 'Inter', Arial, sans-serif">
+    <text x="330" y="158" font-size="78" font-weight="800" letter-spacing="-2.5" fill="url(#title)">Lyrics Status</text>
+    <text x="334" y="202" font-size="23" font-weight="500" fill="#9fb0c8">Letras do Spotify em tempo real no status do Discord</text>
+    <g transform="translate(334 232)" font-size="15" font-weight="700">
+      <rect x="0" y="0" width="152" height="34" rx="17" fill="#ffffff" fill-opacity="0.07" stroke="#1ed760" stroke-opacity="0.5"/>
+      <text x="76" y="22" text-anchor="middle" fill="#9cf0bc">38 TEMAS</text>
+      <rect x="166" y="0" width="196" height="34" rx="17" fill="#ffffff" fill-opacity="0.07" stroke="#5865f2" stroke-opacity="0.55"/>
+      <text x="264" y="22" text-anchor="middle" fill="#b7bdff">AJUSTES EM PT-BR</text>
+      <rect x="376" y="0" width="200" height="34" rx="17" fill="#ffffff" fill-opacity="0.07" stroke="#9fb0c8" stroke-opacity="0.35"/>
+      <text x="476" y="22" text-anchor="middle" fill="#d7e2f2">OFFLINE NO .EXE</text>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,357 @@
+<div align="center">
+
+<img src="docs/banner.svg" alt="Lyrics Status — letras do Spotify em tempo real no status do Discord" width="100%">
+
+<br>
+
+**Letras do Spotify em tempo real no seu status personalizado do Discord.**
+
+[![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-1ed760?style=for-the-badge)](LICENSE)
+[![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-5865f2?style=for-the-badge&logo=windows11&logoColor=white)](https://www.microsoft.com/windows)
+[![Node.js](https://img.shields.io/badge/Node.js-%3E%3D18-0b1418?style=for-the-badge&logo=nodedotjs&logoColor=9cf0bc)](https://nodejs.org)
+[![Temas](https://img.shields.io/badge/loja-38%20temas-9cf0bc?style=for-the-badge&labelColor=0b1418)](#loja-de-temas)
+
+[Visão geral](#visão-geral) · [Capturas](#capturas-de-tela) · [Download](#download-e-uso) · [Como funciona](#como-funciona) · [Fontes](#fontes-de-mídia-allowlist) · [Build](#build-do-exe) · [Licença](#créditos-e-licença)
+
+</div>
+
+---
+
+## Visão geral
+
+O **Lyrics Status** lê a música que está tocando no Spotify pelo Windows SMTC,
+busca a letra sincronizada no [LRCLIB](https://lrclib.net) e atualiza o seu
+status personalizado do Discord linha por linha, no ritmo certo da música.
+
+Sem chave de API do Spotify. Sem precisar de Spotify Premium. Sem instalar
+dependências: o app é distribuído como um único `lyrics-status.exe`.
+
+Além do núcleo de letras, o projeto traz uma interface de **Ajustes em PT-BR**
+servida em `http://localhost`, uma **allowlist de fontes de mídia** e uma
+**loja de temas** com 38 visuais, cada um com fundo real, paleta própria,
+ícones SVG, detalhes em neon e uma página "Saiba mais" com origem e créditos.
+
+> **Aviso:** usar um token de usuário do Discord para alterar o próprio status
+> vai contra os Termos de Serviço do Discord. Use com consciência e por sua conta
+> e risco. Nunca compartilhe seu token.
+
+---
+
+## Capturas de tela
+
+<div align="center">
+
+| Ajustes | Loja de temas |
+| --- | --- |
+| ![Ajustes do Lyrics Status](docs/screenshots/ajustes.webp) | ![Loja de temas do Lyrics Status](docs/screenshots/loja.webp) |
+
+**Página "Saiba mais" de um tema**
+
+![Página de detalhes do tema](docs/screenshots/tema.webp)
+
+</div>
+
+---
+
+## Destaques
+
+- **Letras em tempo real** — cada linha é disparada no timestamp exato do LRC.
+- **Fila que não perde linhas** — em rate limit, a mesma linha é tentada de novo
+  em vez de ser descartada.
+- **Foco no Spotify** — leitura via Windows SMTC, funciona com conta gratuita e
+  não precisa de API key.
+- **Allowlist de fontes** — só o player permitido vira status; nada de fallback
+  silencioso para "qualquer app aberto".
+- **Ajustes modernos em PT-BR** — abas de Aparência, Token, Fontes, Players,
+  Sugestões e Tutorial, com opções avançadas de fundo, vidro, desfoque e cor.
+- **Loja de temas** — página própria em `/themes`, com busca, categorias,
+  ordenação, prévia real e botão "Usar tema".
+- **38 temas com fundo real** — artes em WebP embutidas no executável, com
+  carregamento offline pelo próprio servidor local (`/theme-bg/<id>.webp`).
+- **Páginas "Saiba mais"** — origem, autor, data, estatísticas, adaptação,
+  créditos e links para o VSThemes e para o autor original.
+- **Privacidade em primeiro lugar** — token e preferências ficam só no seu
+  computador; o app não envia dados para nenhum servidor além do Discord e do
+  LRCLIB.
+
+---
+
+## Download e uso
+
+1. Baixe o `lyrics-status.exe` na página de [Releases](../../releases) (ou compile
+   você mesmo com `npm run build`).
+2. Execute o `lyrics-status.exe`. Na primeira vez, o navegador abre os Ajustes em
+   `http://localhost` (se a porta 80 estiver ocupada, o app usa `6768` e depois
+   uma porta livre).
+3. Cole seu token de usuário do Discord na aba **Token** e salve.
+4. Escolha um tema na aba **Aparência** ou abra a **loja de temas**.
+5. Dê play no Spotify e pronto: a letra aparece no seu status personalizado.
+
+O arquivo de configuração fica em:
+
+```
+%APPDATA%\lyrics-status\config.json
+```
+
+---
+
+## Como obter seu token do Discord
+
+> **Cuidado:** o token da sua conta dá acesso total ao Discord. Nunca envie esse
+> valor para ninguém e não cole em sites ou apps desconhecidos.
+
+1. Abra o [Discord no navegador](https://discord.com/app) (não use o app desktop).
+2. Pressione `F12` e vá na aba **Network**.
+3. Faça qualquer ação (trocar de servidor, enviar uma mensagem etc.).
+4. Clique em qualquer requisição, abra **Request Headers** e copie o valor de
+   `Authorization`.
+5. Cole esse valor no campo **Token de usuário** dos Ajustes do Lyrics Status.
+
+Se preferir pular a tela inicial no desenvolvimento, crie um `.env` baseado em
+`.env.example` com `DISCORD_USER_TOKEN=...`.
+
+---
+
+## Como funciona
+
+```
+Spotify desktop
+      |
+      v
+Windows SMTC ........ lê título, artista, álbum e posição da reprodução
+      |
+      v
+LRCLIB API .......... busca letras sincronizadas em LRC (grátis, sem chave)
+      |
+      v
+LyricScheduler ...... agenda cada linha no timestamp correto
+      |
+      v
+Discord PATCH API ... atualiza o status personalizado com fila e retry
+```
+
+- `src/media.js` escolhe apenas a sessão cujo app id está na allowlist.
+- `src/lyrics.js` busca e guarda em cache as letras do LRCLIB.
+- `src/status.js` envia o status em uma fila sequencial, respeitando rate limit.
+- `src/scheduler.js` cuida do sincronismo, incluindo detecção de seek.
+
+---
+
+## Ajustes e loja de temas
+
+Os Ajustes rodam em um servidor Express local, acessível em `http://localhost`
+(ou `http://localhost:6768` como fallback). Eles incluem:
+
+| Aba | O que faz |
+| --- | --- |
+| **Aparência** | Galeria de temas, link para a loja e opções avançadas (fundo, desfoque, escurecimento, opacidade dos painéis, cor de destaque e imagem personalizada). |
+| **Token** | Salva e valida o token do Discord localmente. |
+| **Fontes** | Gerencia a allowlist de players/apps que podem virar status. |
+| **Players** | Lista as sessões SMTC abertas agora e permite usá-las como fonte. |
+| **Sugestões** | Caixa local para anotar sites ou players que você gostaria de ver no futuro. |
+| **Tutorial** | Passo a passo para liberar outras fontes e avisos honestos sobre navegadores. |
+
+### Loja de temas
+
+A loja fica em `/themes` e cada tema tem sua própria página em `/themes/<id>`:
+
+- busca por nome, personagem, jogo, autor ou tag;
+- filtros por categoria (anime, games, dark, original) com contagem;
+- ordenação por ordem da loja, nome, categoria ou downloads;
+- botão **Usar tema** que salva a preferência na hora;
+- botão **Saiba mais** que abre a página do tema na mesma janela.
+
+Os 38 temas incluem visuais como Midnight, Aurora, NERV, Darling Kirby, Zero Two,
+Sword Art, Pretty Dark, Solyanka, Gojo, Kobayashi, Blue Sphere, Anime Blue,
+Your Name, Toji Fushiguro, Spirit Blossom, Black City, Evangelion, Horizon Zero
+Dawn, Nervozeus, Ken Kaneki, Miku, Date A Live, CSGO, Gojo Blue, Hisoka, Akame,
+Rem, Miku Winter, Levi, Akane Kurokawa, Stockings, Kanna, Hollow Knight Art,
+Hollow Knight Blue, Hu Tao, Satoru Gojo, Dazai e Astolfo.
+
+Cada página de tema traz:
+
+- prévia da arte e paleta de cores;
+- autor, categoria, data de publicação, downloads, visualizações e curtidas;
+- texto extenso sobre a origem e o contexto da arte;
+- como o tema foi adaptado para os Ajustes do Lyrics Status;
+- ficha original com link para o VSThemes e para o perfil do autor;
+- aviso de créditos e direitos;
+- navegação para o tema anterior e o próximo.
+
+Os temas de terceiros foram publicados originalmente no
+[VSThemes.org](https://vsthemes.org) e pertencem aos seus respectivos autores.
+As imagens ficam embutidas no executável e são servidas localmente, sem
+requisições externas em tempo de execução.
+
+---
+
+## Fontes de mídia (allowlist)
+
+O Lyrics Status não usa "qualquer player ativo": ele só transmite sessões cujo app
+id esteja na lista `sources` do config local. Na primeira execução, apenas o
+**Spotify** vem habilitado.
+
+Para liberar outro player ou site:
+
+1. Dê play em algo nesse player.
+2. Abra os Ajustes (`lyrics-status.exe --settings` ou `npm run settings`) e vá em **Players**.
+3. Clique em **Usar como fonte** na linha correspondente e adicione a fonte.
+4. Se quiser, desligue o Spotify na lista de **Fontes**.
+
+> **Atenção honesta:** navegadores (Chrome, Edge e Firefox) reportam uma única
+> sessão para todas as abas. Liberar um navegador aceita áudio de qualquer aba,
+> porque o SMTC não separa por site. Apps de desktop (Spotify, Deezer, TIDAL,
+> Apple Music) expõem um app id próprio e ficam isolados.
+
+Para descobrir o app id exato de um player:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\debug-smtc.ps1
+```
+
+Sessões bloqueadas são ignoradas em silêncio por padrão; rode com `--verbose`
+(ou `DEBUG_SOURCES=1`) para ver o que foi descartado e por que o status está
+vazio.
+
+---
+
+## Rodando do código
+
+**Requisitos:** Node.js 18+, Windows 10/11 e o app desktop do Spotify.
+
+```bash
+git clone https://github.com/leeszo/lyrics-status.git
+cd lyrics-status
+npm install
+npm start
+```
+
+Para abrir os Ajustes diretamente (também funciona no executável: `lyrics-status.exe --settings`):
+
+```bash
+npm run settings
+```
+
+Para desenvolvimento com auto-restart:
+
+```bash
+npm run dev
+```
+
+Variáveis úteis:
+
+| Variável | Para que serve |
+| --- | --- |
+| `DISCORD_USER_TOKEN` | Pula a configuração inicial usando um token do `.env`. |
+| `LYRICS_STATUS_CONFIG_DIR` | Aponta o config para outra pasta (usado nos testes). |
+| `LYRICS_STATUS_PORT` | Força uma porta para os Ajustes (ou use `--port`). |
+| `LYRICS_STATUS_NO_BROWSER=1` | Não abre o navegador automaticamente (ou `--no-browser`). |
+| `DEBUG_SOURCES=1` | Mostra fontes ignoradas no console (ou `--verbose`). |
+
+---
+
+## Build do `.exe`
+
+O build usa esbuild para gerar um bundle CJS e `pkg` para empacotar tudo em um
+executável standalone com Node.js embutido.
+
+```bash
+npm install
+npm run build
+# Saída: dist/lyrics-status.exe
+```
+
+O executável não precisa de Node.js instalado na máquina de destino.
+
+---
+
+## Estrutura do projeto
+
+```
+src/
+  index.js          loop principal, poll e orquestração
+  smtc.js           sessões de mídia do Windows (SMTC/PowerShell)
+  sources.js        allowlist de fontes, presets e matching de app id
+  media.js          escolhe a sessão permitida e normaliza a faixa
+  lyrics.js         busca e cache de letras sincronizadas no LRCLIB
+  scheduler.js      dispara cada linha no timestamp correto
+  status.js         atualiza o status do Discord (fila + retry)
+  config.js         lê e grava token, fontes, sugestões e preferências
+  setup.js          servidor Express, rotas e UI dos Ajustes
+  themes.js         catálogo de 38 temas, categorias e paletas
+  theme-info.js     fichas de origem, créditos e links dos temas
+  theme-assets.js   fundos WebP embutidos no bundle
+  pages/
+    shared.js       CSS, ícones SVG e JS compartilhados das páginas
+    store.js        loja de temas (/themes)
+    theme.js        página "Saiba mais" (/themes/:id)
+  assets/themes/    imagens WebP dos temas
+test/               suíte de testes com node:test
+scripts/            utilitários de diagnóstico (debug-smtc.ps1)
+docs/               banner e capturas de tela do README
+build.mjs           script de build (esbuild + pkg)
+```
+
+---
+
+## Testes
+
+```bash
+npm test
+```
+
+A suíte cobre parser de LRC, IDs de faixa, allowlist de fontes, sanitização de
+preferências, HTML/JS das páginas, os 38 temas, a loja e todas as páginas
+"Saiba mais". Os testes usam `LYRICS_STATUS_CONFIG_DIR` com pastas temporárias e
+nunca tocam no config real do usuário.
+
+---
+
+## Privacidade e segurança
+
+- O token do Discord fica apenas em `%APPDATA%\lyrics-status\config.json` e só é
+  enviado para a API do Discord.
+- As letras são buscadas no LRCLIB; nenhum outro servidor recebe seus dados.
+- Temas, fundos e imagens personalizadas ficam no seu computador. A loja e as
+  páginas de tema funcionam offline dentro do executável.
+- O app não tem telemetria, analytics ou coleta de dados.
+- Nunca commite `.env`, `config.json` ou qualquer token. O `.gitignore` já cobre
+  os arquivos comuns.
+
+---
+
+## FAQ
+
+**Funciona sem Spotify Premium?**
+Sim. O app lê a reprodução pelo Windows SMTC, não pela API do Spotify.
+
+**Meu status fica vazio. Por quê?**
+Confira se o Spotify está tocando, se ele está habilitado em **Fontes** e se o
+token foi salvo. Rode com `--verbose` para ver sessões ignoradas.
+
+**A letra está errada ou não aparece.**
+O LRCLIB pode não ter a faixa. Nesse caso o status mostra uma prévia com o nome
+da música e do artista.
+
+**Como resetar o token?**
+Apague `%APPDATA%\lyrics-status\config.json` e abra o app de novo, ou rode com
+`--reset`.
+
+**Posso usar outro player?**
+Sim, desde que ele apareça em **Players** e você adicione o app id à allowlist.
+Navegadores funcionam, mas com a limitação de sessão única descrita acima.
+
+---
+
+## Créditos e licença
+
+- **Lyrics Status** é um fork independente, com nova identidade visual, interface
+  de Ajustes em PT-BR, allowlist de fontes, loja de temas e páginas de créditos.
+- O núcleo original de leitura de letras via SMTC/LRCLIB foi criado por
+  **Shiin2ii** e está sob a licença MIT. O aviso de copyright original foi
+  mantido no arquivo [LICENSE](LICENSE), como exige a licença.
+- Os temas de terceiros exibidos na loja foram publicados no **VSThemes.org** e
+  pertencem aos seus autores; cada página "Saiba mais" lista a origem e os links
+  de crédito.
+
+Este projeto está licenciado sob a [MIT License](LICENSE).

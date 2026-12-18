@@ -1,0 +1,44 @@
+{
+  "name": "lyrics-status",
+  "version": "1.0.0",
+  "description": "Letras do Spotify em tempo real no status do Discord, com Ajustes em PT-BR e loja de temas.",
+  "type": "module",
+  "main": "src/index.js",
+  "author": "Lyrics Status contributors",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/leeszo/lyrics-status.git"
+  },
+  "bugs": {
+    "url": "https://github.com/leeszo/lyrics-status/issues"
+  },
+  "homepage": "https://github.com/leeszo/lyrics-status#readme",
+  "keywords": [
+    "spotify",
+    "discord",
+    "lyrics",
+    "lrc",
+    "status",
+    "windows",
+    "smtc"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "settings": "node src/index.js --settings",
+    "test": "node --test test/",
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2"
+  },
+  "devDependencies": {
+    "@yao-pkg/pkg": "^5.11.5",
+    "esbuild": "^0.25.0"
+  }
+}

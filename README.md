@@ -45,7 +45,7 @@ Duas coisas fazem o app funcionar — e as duas ficam só na sua máquina.
 
 | Token do Discord | Fonte de mídia |
 | --- | --- |
-| É o login que autoriza o app a escrever no **seu** status. Sem ele, a música é lida, mas nada é publicado. | É o player que o app pode ler. O **Spotify** já vem habilitado. Se você ouve Spotify Web no navegador, a **fonte do navegador** também precisa estar ligada. |
+| É o login que autoriza o app a escrever no **seu** status. Sem ele, a música é lida, mas nada é publicado. | É o player que o app pode ler. O **Spotify** e o **navegador padrão** (com o filtro **Só música**, para Spotify Web) já vêm habilitados. |
 
 ### Seu token nunca sai da sua máquina
 
@@ -64,17 +64,22 @@ gravado apenas em `%APPDATA%\lyrics-status\config.json` e a única coisa que o u
 ### Ouvindo Spotify no navegador?
 
 O Windows trata o navegador como um player **separado** do app do Spotify. Se
-você escuta Spotify Web (ou YouTube Music) no Brave, Chrome, Edge ou Firefox, o
-Lyrics Status só consegue publicar a letra se a **fonte do navegador** estiver
-ativa em **Ajustes → Fontes**.
+você escuta **Spotify Web** no Brave, Chrome, Edge ou Firefox, o Lyrics Status só
+consegue publicar a letra se a **fonte do navegador** estiver ativa em
+**Ajustes → Fontes**.
 
-Por isso, na primeira execução o app detecta o seu **navegador padrão** do
-Windows e o habilita junto com o Spotify. Você pode desligar ou remover essa
-fonte quando quiser. Para adicionar outro navegador ou player, use **Players →
+Por isso, o app detecta o seu **navegador padrão** do Windows e o habilita junto
+com o Spotify, já com o filtro **Só música** ligado. Esse filtro aceita apenas
+sessões com título, artista e álbum — TikTok, Shorts, YouTube e outras abas de
+vídeo ficam de fora. Você pode desligar o filtro, desligar a fonte ou removê-la
+quando quiser. Para adicionar outro navegador ou player, use **Players →
 Habilitar fonte**.
 
-> **Limite honesto:** o navegador reporta todas as abas como uma sessão só. Se
-> outra aba estiver tocando, ela também pode virar status. Apps de desktop
+> **Limite honesto:** o Windows não informa qual site tocou no navegador. O
+> filtro **Só música** usa os metadados da sessão (título, artista e álbum), então
+> TikTok, Shorts e vídeos comuns do YouTube são ignorados, mas outro serviço de
+> música no navegador (como YouTube Music) pode passar. Se isso acontecer,
+> desligue a fonte do navegador ou o filtro em **Fontes**. Apps de desktop
 > (Spotify, Deezer, TIDAL, Apple Music) ficam isolados.
 
 ---
@@ -100,12 +105,13 @@ Habilitar fonte**.
 - **Letras em tempo real** — cada linha é disparada no timestamp exato do LRC.
 - **Fila que não perde linhas** — em rate limit, a mesma linha é tentada de novo
   em vez de ser descartada.
-- **Spotify por padrão** — leitura via Windows SMTC, sem API key. Na primeira
-  execução o **navegador padrão** também é habilitado, porque o Spotify Web
-  aparece no Windows como o navegador, não como o Spotify.
+- **Spotify + navegador por padrão** — leitura via Windows SMTC, sem API key. O
+  **navegador padrão** entra habilitado com o filtro **Só música** ligado, porque
+  o Spotify Web aparece no Windows como o navegador, não como o Spotify.
 - **Allowlist de fontes** — só o player permitido vira status; nada de fallback
   silencioso para "qualquer app aberto". Em **Players**, o botão **Habilitar
-  fonte** libera um navegador ou player em um clique.
+  fonte** libera um navegador ou player em um clique, e o filtro **Só música**
+  ignora TikTok, Shorts e vídeos comuns do YouTube.
 - **Ajustes modernos em PT-BR** — abas de Aparência, Token, Fontes, Players,
   Logs, Sugestões e Tutorial, com opções avançadas de fundo, vidro, desfoque e cor.
 - **Console de logs integrado** — a aba **Logs** mostra ao vivo as mesmas linhas
@@ -139,8 +145,8 @@ Habilitar fonte**.
    Discord. O monitoramento começa na hora e a janela continua utilizável —
    clicar não fecha nem reinicia o app.
 4. Se você ouve Spotify **no navegador**, confira em **Fontes** se o seu
-   navegador padrão está ativo. Ele já vem habilitado na primeira execução; se
-   não estiver, use **Players → Habilitar fonte**.
+   navegador padrão está ativo com **Só música** ligado. Ele já vem habilitado
+   por padrão; se não estiver, use **Players → Habilitar fonte**.
 5. (Opcional) Escolha um tema na aba **Aparência** ou na loja de temas.
 6. Dê play no Spotify e a letra aparece no status do Discord.
 
@@ -256,8 +262,8 @@ Os Ajustes rodam em um servidor Express local, acessível em `http://localhost`
 | --- | --- |
 | **Aparência** | Galeria de temas, link para a loja e opções avançadas (fundo, desfoque, escurecimento, opacidade dos painéis, cor de destaque e imagem personalizada). |
 | **Token** | Salva e valida o token do Discord localmente. |
-| **Fontes** | Gerencia a allowlist de players/apps que podem virar status. |
-| **Players** | Lista as sessões SMTC abertas agora e permite usá-las como fonte. |
+| **Fontes** | Gerencia a allowlist de players/apps que podem virar status, com o filtro **Só música** para navegadores. |
+| **Players** | Lista as sessões SMTC abertas agora (com aviso quando uma sessão é barrada pelo filtro) e permite habilitá-las como fonte. |
 | **Sugestões** | Caixa local para anotar sites ou players que você gostaria de ver no futuro. |
 | **Tutorial** | Passo a passo para liberar outras fontes e avisos honestos sobre navegadores. |
 
@@ -298,18 +304,21 @@ requisições externas em tempo de execução.
 ## Fontes de mídia (allowlist)
 
 O Lyrics Status não usa "qualquer player ativo": ele só transmite sessões cujo app
-id esteja na lista `sources` do config local. Na primeira execução entram o
-**Spotify** e o **navegador padrão do Windows** — porque o Spotify Web chega ao
-SMTC como o navegador, não como o Spotify.
+id esteja na lista `sources` do config local. Por padrão entram o **Spotify** e o
+**navegador padrão do Windows** — porque o Spotify Web chega ao SMTC como o
+navegador, não como o Spotify. A fonte do navegador nasce com o filtro **Só
+música** ligado.
 
 Se você ouve Spotify **no navegador**:
 
 1. Dê play no Spotify Web.
-2. Abra os Ajustes (`lyrics-status.exe --settings` ou `npm run settings`) e vá em **Players**.
-3. Na linha do navegador, clique em **Habilitar fonte**.
-4. Confira em **Fontes** se ela ficou ativa. O app já tenta habilitar o navegador
-   padrão sozinho na primeira execução; o botão serve para outros navegadores
-   ou para quando você removeu a fonte.
+2. Abra os Ajustes (`lyrics-status.exe --settings` ou `npm run settings`) e vá em **Fontes**.
+3. Confira se o seu navegador está ativo e com **Só música** ligado. Se ele não
+   estiver na lista, abra **Players** e clique em **Habilitar fonte** na linha
+   do navegador.
+4. Se uma sessão do navegador aparecer como **ignorado pelo filtro** em
+   **Players**, é porque faltam título, artista ou álbum — ou é uma aba de vídeo
+   que o filtro está barrando de propósito.
 
 Para liberar qualquer outro player ou site:
 
@@ -319,10 +328,13 @@ Para liberar qualquer outro player ou site:
 4. Se quiser, desligue o Spotify ou o navegador na lista de **Fontes**.
 
 > **Atenção honesta:** navegadores (Chrome, Edge, Firefox, Opera, Vivaldi e
-> outros) reportam uma única sessão para todas as abas. Liberar um navegador
-> aceita áudio de qualquer aba, porque o SMTC não separa por site. Apps de
-> desktop (Spotify, Deezer, TIDAL, Apple Music) expõem um app id próprio e ficam
-> isolados.
+> outros) reportam uma única sessão para todas as abas e o Windows não diz qual
+> site tocou. O filtro **Só música** resolve TikTok, Shorts e vídeos comuns do
+> YouTube ao exigir título, artista e álbum, mas não consegue distinguir com
+> certeza Spotify Web de outro serviço de música (ex.: YouTube Music). Se outro
+> serviço passar, desligue a fonte do navegador ou o filtro **Só música** em
+> **Fontes**. Apps de desktop (Spotify, Deezer, TIDAL, Apple Music) expõem um app
+> id próprio e ficam isolados.
 
 Para descobrir o app id exato de um player:
 
@@ -499,13 +511,23 @@ local e usado apenas para chamar a API do Discord. Nada é enviado para o
 projeto, para um bot ou para um painel na web.
 
 **Uso Spotify no navegador. O que preciso habilitar?**
-A fonte do navegador. O Windows reporta o Spotify Web como o navegador, então em
-**Ajustes → Fontes** o navegador precisa estar ativo. Na primeira execução ele já
-vem habilitado; se não estiver, abra **Players** e clique em **Habilitar fonte**.
+A fonte do navegador com o filtro **Só música** ligado. O Windows reporta o
+Spotify Web como o navegador, então em **Ajustes → Fontes** o navegador precisa
+estar ativo. Ele já vem habilitado por padrão; se não estiver, abra **Players** e
+clique em **Habilitar fonte**.
+
+**O app leu meu TikTok ou um vídeo do YouTube. Por quê?**
+Esse era o comportamento antigo, quando a fonte do navegador aceitava qualquer
+aba. A partir da 1.0.9 o navegador entra por padrão com o filtro **Só música**:
+sessões sem título, artista e álbum são ignoradas. Confira em **Fontes** se o
+filtro está ligado e, em **Players**, veja se a sessão aparece como **ignorado
+pelo filtro**. Se outro serviço de música ainda passar, desligue a fonte do
+navegador em **Fontes**.
 
 **Posso usar outro player?**
 Sim, desde que ele apareça em **Players** e você adicione o app id à allowlist.
-Navegadores funcionam, mas com a limitação de sessão única descrita acima.
+Navegadores funcionam com o filtro **Só música** por padrão; sem o filtro, valem
+a limitação de sessão única e o aviso acima.
 
 ---
 

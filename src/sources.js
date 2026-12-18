@@ -35,6 +35,16 @@ const BROWSER_APP_TOKENS = [
   'arc',
 ];
 
+// Windows never tells which site/tab produced a browser media session, so a
+// browser source with "Só música" on accepts only sessions that look like a
+// real track: Spotify Web exposes title + artist + album, while TikTok and
+// regular YouTube videos expose an empty artist and/or album (or a site name
+// in the metadata).
+const NON_MUSIC_META =
+  /\b(tiktok|youtube|youtu\.be|netflix|twitch|instagram|facebook|twitter|reddit|vimeo|dailymotion|disney\+|prime\s*video|globoplay|crunchyroll|kick|kwai|shorts)\b/i;
+const CHANNEL_STYLE_ARTIST = /(?:vevo|-\s*topic)$/i;
+const URL_IN_META = /(?:https?:\/\/|www\.)/i;
+
 export const SOURCE_PRESETS = [
   {
     id: 'spotify',
@@ -134,6 +144,28 @@ export function isBrowserApp(sourceApp) {
   return BROWSER_APP_TOKENS.some((name) => app.includes(name));
 }
 
+/**
+ * Heuristic used only for browser sources with `musicOnly` enabled.
+ *
+ * Spotify Web reports a real track (title + artist + album). TikTok, Shorts and
+ * regular YouTube videos usually expose an empty album and/or a site name in
+ * the metadata, so they are ignored instead of hijacking the Discord status.
+ * YouTube Music and other web music players can look like a track; in that
+ * case the user can turn the filter off (or the browser source off).
+ */
+export function looksLikeNonMusicSession(session) {
+  if (!session || typeof session !== 'object') return true;
+  const title = typeof session.title === 'string' ? session.title.trim() : '';
+  const artist = typeof session.artist === 'string' ? session.artist.trim() : '';
+  const album = typeof session.albumTitle === 'string' ? session.albumTitle.trim() : '';
+  if (!title || !artist || !album) return true;
+  const meta = [title, artist, album];
+  if (meta.some((part) => URL_IN_META.test(part))) return true;
+  if (meta.some((part) => NON_MUSIC_META.test(part))) return true;
+  if (CHANNEL_STYLE_ARTIST.test(artist)) return true;
+  return false;
+}
+
 export function slugify(label) {
   const base = String(label || '')
     .normalize('NFD')
@@ -168,13 +200,15 @@ function sanitizeSources(raw) {
     const wanted = cleanLabel(entry.id, slugify(label));
     const id = uniqueId(wanted, taken);
     taken.add(id);
+    const browser = isBrowserMatch(match);
     out.push({
       id,
       label,
       match,
       enabled: entry.enabled === true,
       preset: entry.preset === true,
-      browser: isBrowserMatch(match),
+      browser,
+      musicOnly: browser ? entry.musicOnly !== false : false,
     });
   }
 
@@ -277,6 +311,14 @@ export function setSourceEnabled(id, enabled) {
   return { ok: true, sources: saveSources(sources) };
 }
 
+/** Toggle the browser-only "Só música" filter on an existing source. */
+export function setSourceMusicOnly(id, enabled) {
+  const sources = getSources().map((s) =>
+    s.id === id ? { ...s, musicOnly: !!enabled } : s
+  );
+  return { ok: true, sources: saveSources(sources) };
+}
+
 // ── Default browser detection ────────────────────────────────────────────────
 // Windows reports a browser tab as the browser itself, never as "Spotify Web".
 // So someone who listens through the web player needs the browser source
@@ -285,7 +327,7 @@ export function setSourceEnabled(id, enabled) {
 // deliberate user choice.
 
 const BROWSER_WARNING =
-  'O navegador reporta um único player: qualquer aba com áudio entra, não só um site.';
+  'O navegador reporta um único player: com “Só música” ligado, abas de vídeo e redes sociais ficam de fora.';
 
 /**
  * Turn a Windows URL-association ProgId (e.g. "ChromeHTML", "MSEdgeHTM",
@@ -358,12 +400,20 @@ export function detectDefaultBrowserSource() {
 }
 
 /**
- * Add the Windows default browser as an enabled source once. `detected` is
- * injectable so tests never depend on the machine registry.
+ * Add the Windows default browser as an enabled source with the "Só música"
+ * filter on. `detected` is injectable so tests never depend on the machine
+ * registry.
+ *
+ * `browserMusicOnlySeeded` is a one-time migration for configs written by
+ * 1.0.8 (which seeded the browser without the filter). If the user removes
+ * the source afterwards, both markers stay true and it is not added again.
  */
 export function ensureDefaultBrowserSource(detected = detectDefaultBrowserSource()) {
   if (!detected) return { added: false, source: null };
-  if (getConfig().browserSourceSeeded === true) return { added: false, source: null };
+  const config = getConfig();
+  if (config.browserSourceSeeded === true && config.browserMusicOnlySeeded === true) {
+    return { added: false, source: null };
+  }
 
   const sources = getSources();
   const alreadyThere = sources.some(
@@ -381,7 +431,7 @@ export function ensureDefaultBrowserSource(detected = detectDefaultBrowserSource
     added = true;
   }
 
-  updateConfig({ browserSourceSeeded: true });
+  updateConfig({ browserSourceSeeded: true, browserMusicOnlySeeded: true });
   return {
     added,
     existing: !added,
@@ -428,9 +478,11 @@ export function pickSession(sessions, sources = getEnabledSources()) {
       if (!session || session.isPlaying !== true) continue;
       if (typeof session.sourceApp !== 'string') continue;
       const app = session.sourceApp.toLowerCase();
-      if (source.match.some((token) => app.includes(token))) {
-        return { session, source };
+      if (!source.match.some((token) => app.includes(token))) continue;
+      if (source.browser && source.musicOnly !== false && looksLikeNonMusicSession(session)) {
+        continue;
       }
+      return { session, source };
     }
   }
 
@@ -440,7 +492,12 @@ export function pickSession(sessions, sources = getEnabledSources()) {
 /** Sessions the app saw but is not allowed to read from (for logging only). */
 export function ignoredSessions(sessions, sources = getEnabledSources()) {
   if (!Array.isArray(sessions)) return [];
-  return sessions.filter(
-    (s) => s && s.isPlaying === true && !isSourceEnabled(s.sourceApp, sources)
-  );
+  return sessions.filter((s) => {
+    if (!s || s.isPlaying !== true) return false;
+    if (typeof s.sourceApp !== 'string') return false;
+    const app = s.sourceApp.toLowerCase();
+    const source = sources.find((src) => src.match.some((token) => app.includes(token)));
+    if (!source) return true; // outside the allowlist
+    return source.browser && source.musicOnly !== false && looksLikeNonMusicSession(s);
+  });
 }

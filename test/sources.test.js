@@ -164,3 +164,77 @@ test('navegador padrao entra habilitado uma unica vez, ao lado do Spotify', asyn
   assert.equal(second.added, false);
   assert.equal(sources.getSources().length, 2);
 });
+
+test('Só música ignora TikTok/YouTube e aceita uma faixa do Spotify Web', () => {
+  const brave = sources.getSources().find((s) => s.browser);
+  assert.ok(brave, 'o navegador padrão deve estar na lista');
+  assert.equal(brave.musicOnly, true);
+  sources.setSourceEnabled(brave.id, true);
+
+  const tiktok = {
+    sourceApp: 'Brave',
+    isPlaying: true,
+    title: 'TikTok - Make Your Day',
+    artist: '',
+    albumTitle: '',
+  };
+  const youtube = {
+    sourceApp: 'Brave',
+    isPlaying: true,
+    title: 'Vídeo qualquer',
+    artist: 'Canal',
+    albumTitle: '',
+  };
+  const youtubeNamed = {
+    sourceApp: 'Brave',
+    isPlaying: true,
+    title: 'Vídeo qualquer',
+    artist: 'Canal',
+    albumTitle: 'YouTube',
+  };
+  const spotifyWeb = {
+    sourceApp: 'Brave',
+    isPlaying: true,
+    title: 'Faixa do Spotify Web',
+    artist: 'Artista',
+    albumTitle: 'Álbum',
+  };
+
+  assert.equal(sources.looksLikeNonMusicSession(tiktok), true);
+  assert.equal(sources.looksLikeNonMusicSession(youtube), true);
+  assert.equal(sources.looksLikeNonMusicSession(youtubeNamed), true);
+  assert.equal(sources.looksLikeNonMusicSession(spotifyWeb), false);
+
+  assert.equal(sources.pickSession([tiktok]), null);
+  assert.equal(sources.pickSession([youtube]), null);
+  assert.equal(sources.pickSession([youtubeNamed]), null);
+  assert.equal(sources.pickSession([spotifyWeb]).session.title, 'Faixa do Spotify Web');
+  assert.equal(sources.ignoredSessions([tiktok, spotifyWeb]).length, 1);
+
+  sources.setSourceMusicOnly(brave.id, false);
+  assert.equal(sources.pickSession([tiktok]).session.title, 'TikTok - Make Your Day');
+  sources.setSourceMusicOnly(brave.id, true);
+});
+
+test('atualizacao re-habilita o navegador padrao uma vez com Só música', async () => {
+  const { updateConfig } = await import('../src/config.js');
+  updateConfig({
+    browserSourceSeeded: true,
+    browserMusicOnlySeeded: false,
+    sources: [
+      { id: 'spotify', label: 'Spotify', match: ['spotify'], enabled: true, preset: true },
+    ],
+  });
+
+  const detected = sources.browserSourceFromProgId('BraveHTML');
+  const first = sources.ensureDefaultBrowserSource(detected);
+  assert.equal(first.added, true);
+  const brave = sources.getSources().find((s) => s.id === 'browser-brave');
+  assert.ok(brave);
+  assert.equal(brave.musicOnly, true);
+  assert.equal(sources.isSourceEnabled('Brave'), true);
+
+  const second = sources.ensureDefaultBrowserSource(detected);
+  assert.equal(second.added, false);
+  assert.equal(sources.getSources().filter((s) => s.browser).length, 1);
+});

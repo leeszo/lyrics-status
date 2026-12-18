@@ -262,5 +262,10 @@ test('Ajustes destacam token local e a fonte do navegador', () => {
   assert.match(SETUP_HTML, /enableDetected/);
   assert.match(SETUP_HTML, /<symbol id="i-shield"/);
   assert.match(SETUP_HTML, /<symbol id="i-globe"/);
+  assert.match(SETUP_HTML, /Só música/);
+  assert.match(SETUP_HTML, /toggleMusicOnly/);
+  assert.match(SETUP_HTML, /action:\s*'musiconly'/);
+  assert.match(SETUP_HTML, /ignorado pelo filtro/);
+  assert.match(SETUP_HTML, /musicOnly/);
   assert.doesNotMatch(SETUP_HTML, /\p{Extended_Pictographic}/u, 'não deve haver emoji nos callouts');
 });

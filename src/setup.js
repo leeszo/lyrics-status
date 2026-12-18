@@ -4,12 +4,15 @@ import { join } from 'node:path';
 import { getToken, hasToken, saveToken, getConfig, updateConfig, getConfigDir } from './config.js';
 import {
   getSources,
+  getEnabledSources,
   availablePresets,
   addSource,
   removeSource,
   setSourceEnabled,
+  setSourceMusicOnly,
   isSourceEnabled,
   isBrowserApp,
+  looksLikeNonMusicSession,
   detectDefaultBrowserSource,
 } from './sources.js';
 import { openSettingsAppWindow } from './browser-app.js';
@@ -911,6 +914,17 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
     }
     .card-row .sub { margin-top: 5px; font-size: 11.5px; color: #929daf; line-height: 1.5; word-break: break-word; }
     .card-row .track { margin-top: 4px; font-size: 12px; color: #c0c9d7; }
+    .filter-row {
+      display: flex; align-items: center; gap: 10px;
+      margin-top: 10px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(8, 10, 15, .55);
+      border: 1px solid color-mix(in srgb, var(--line) 86%, var(--neon-2));
+    }
+    .filter-copy { font-size: 11px; line-height: 1.5; color: #9ca7b8; }
+    .filter-copy strong { color: #eef1f6; font-weight: 700; }
+    .filter-row .switch { flex: 0 0 auto; }
     .dot {
       flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%;
       background: var(--accent);
@@ -1375,8 +1389,8 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
           <span class="callout-ico"><svg class="ico-svg" aria-hidden="true"><use href="#i-globe"></use></svg></span>
           <div class="callout-body">
             <div class="callout-title">Ouvindo Spotify no navegador? A fonte do navegador precisa estar ligada</div>
-            <div class="callout-text">O Windows trata o navegador como um player separado do app do Spotify. Se você escuta Spotify Web (ou YouTube Music) no <strong id="default-browser-name">navegador</strong>, a fonte <strong>desse navegador</strong> precisa estar ativa — senão o Lyrics Status vê o áudio, mas não publica a letra. O seu navegador padrão já vem habilitado na primeira execução; se você o removeu, adicione de novo em <strong>Adicionar fonte pronta</strong>.</div>
-            <div class="callout-text"><strong>Atenção honesta:</strong> o navegador reporta todas as abas como uma sessão só. Se outra aba estiver com áudio, ela também pode virar status. Apps de desktop (Spotify, Deezer, TIDAL) ficam isolados.</div>
+            <div class="callout-text">O Windows trata o navegador como um player separado do app do Spotify. Se você escuta <strong>Spotify Web</strong> no <strong id="default-browser-name">navegador</strong>, a fonte <strong>desse navegador</strong> precisa estar ativa — senão o Lyrics Status vê o áudio, mas não publica a letra. O seu navegador padrão já vem habilitado na primeira execução; se você o removeu, adicione de novo em <strong>Adicionar fonte pronta</strong>.</div>
+            <div class="callout-text"><strong>Só música:</strong> a fonte do navegador vem com um filtro ligado que aceita apenas sessões com título, artista e álbum — TikTok, Shorts e vídeos comuns do YouTube ficam de fora. O Windows não informa o site; se você usa outro player de música no navegador e ele não aparecer, desligue <strong>Só música</strong> na própria fonte.</div>
           </div>
         </div>
 
@@ -1962,8 +1976,20 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
           ? '<span class="tag">ativo</span>'
           : '<span class="tag off">desligado</span>';
         const browserTag = s.browser ? ' <span class="tag">navegador</span>' : '';
-        const browserWarn = s.browser
-          ? '<div class="warn">Aceita áudio de qualquer aba do navegador, não só do Spotify Web.</div>'
+        const filterOn = s.musicOnly !== false;
+        const browserFilter = s.browser
+          ? '<div class="filter-row">' +
+              '<label class="switch" title="Aceitar apenas sessões com metadados de música">' +
+                '<input type="checkbox"' + (filterOn ? ' checked' : '') + ' onchange="toggleMusicOnly(' + i + ', this.checked)" aria-label="Só música em ' + esc(s.label) + '">' +
+                '<span class="track"></span>' +
+              '</label>' +
+              '<div class="filter-copy"><strong>Só música</strong> — ' +
+                (filterOn
+                  ? 'aceita faixas com título, artista e álbum; ignora TikTok, Shorts, YouTube e outras abas de vídeo.'
+                  : 'desligado: qualquer aba com áudio no navegador pode virar status.') +
+              '</div>' +
+            '</div>' +
+            (filterOn ? '' : '<div class="warn">Sem o filtro, o TikTok ou qualquer outra aba com áudio pode virar status.</div>')
           : '';
         const toggleLabel = s.enabled ? 'Desligar' : 'Ligar';
         const toggleClass = s.enabled ? 'ghost small on' : 'ghost small';
@@ -1973,7 +1999,7 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
             '<div class="body">' +
               '<div class="name">' + esc(s.label) + ' ' + active + browserTag + '</div>' +
               '<div class="chips">' + chips(s.match) + '</div>' +
-              browserWarn +
+              browserFilter +
             '</div>' +
             '<div class="row">' +
               '<button class="' + toggleClass + '" type="button" onclick="toggleSource(' + i + ')">' + toggleLabel + '</button>' +
@@ -2049,6 +2075,7 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
         const inSources = s.enabled
           ? ' <span class="tag">nas fontes</span>'
           : ' <span class="tag off">fora das fontes</span>';
+        const filteredTag = s.filtered ? ' <span class="tag off">ignorado pelo filtro</span>' : '';
         const track = [s.title, s.artist].filter(Boolean).join(' — ');
         const hint = s.isPlaying && !s.enabled
           ? '<div class="warn">' +
@@ -2056,16 +2083,20 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
                 ? 'Se este navegador está tocando Spotify para você, habilite a fonte para as letras aparecerem.'
                 : 'Este player está tocando, mas a fonte não está ativa.') +
             '</div>'
-          : '';
+          : (s.filtered
+              ? '<div class="warn">O filtro “Só música” está ignorando esta sessão: o Windows não informa o site, então só entram faixas com título, artista e álbum. Desligue o filtro na aba Fontes se quiser liberar.</div>'
+              : '');
         const actions = s.enabled
-          ? '<button class="ghost small" type="button" onclick="useDetected(' + i + ')">Usar ID</button>'
+          ? (s.filtered
+              ? '<button class="ghost small" type="button" onclick="showPane(\\'sources\\')">Abrir Fontes</button>'
+              : '<button class="ghost small" type="button" onclick="useDetected(' + i + ')">Usar ID</button>')
           : '<button class="small" type="button" onclick="enableDetected(' + i + ')">Habilitar fonte</button>' +
             '<button class="ghost small" type="button" onclick="useDetected(' + i + ')">Usar ID</button>';
         return (
           '<div class="card-row">' +
             '<span class="dot' + (s.isPlaying ? '' : ' off') + '"></span>' +
             '<div class="body">' +
-              '<div class="name">' + esc(s.sourceApp) + ' ' + playing + browser + inSources + '</div>' +
+              '<div class="name">' + esc(s.sourceApp) + ' ' + playing + browser + inSources + filteredTag + '</div>' +
               '<div class="track">' + esc(track || 'Sem metadados') + '</div>' +
               hint +
             '</div>' +
@@ -2196,6 +2227,21 @@ const SETUP_HTML = /* html */ `<!DOCTYPE html>
       if (!source) return;
       const data = await api('/api/sources', { action: 'toggle', id: source.id, enabled: !source.enabled });
       await refreshSources(data);
+    }
+
+    async function toggleMusicOnly(i, enabled) {
+      const source = state.sources[i];
+      if (!source) return;
+      const data = await api('/api/sources', { action: 'musiconly', id: source.id, enabled: !!enabled });
+      if (await refreshSources(data)) {
+        flash(
+          'sources-ok',
+          enabled
+            ? 'Filtro “Só música” ligado: TikTok, Shorts e vídeos comuns do YouTube ficam de fora.'
+            : 'Filtro desligado: qualquer aba com áudio no navegador pode virar status.'
+        );
+        loadDetected(false);
+      }
     }
 
     async function removeSourceAt(i) {
@@ -2781,16 +2827,29 @@ export function startSettingsServer(options = {}) {
     app.get('/api/detected', async (_req, res) => {
       try {
         const sessions = await getDetectedSessions();
+        const enabledSources = getEnabledSources();
         res.json({
           ok: true,
-          sessions: sessions.map((s) => ({
-            sourceApp: s.sourceApp,
-            title: s.title,
-            artist: s.artist,
-            isPlaying: s.isPlaying,
-            browser: isBrowserApp(s.sourceApp),
-            enabled: isSourceEnabled(s.sourceApp),
-          })),
+          sessions: sessions.map((s) => {
+            const app = String(s.sourceApp || '').toLowerCase();
+            const source = enabledSources.find((src) =>
+              src.match.some((token) => app.includes(token))
+            );
+            const browser = isBrowserApp(s.sourceApp) || !!(source && source.browser);
+            const musicOnly = !!(source && source.browser && source.musicOnly !== false);
+            const filtered = !!(source && musicOnly && looksLikeNonMusicSession(s));
+            return {
+              sourceApp: s.sourceApp,
+              title: s.title,
+              artist: s.artist,
+              albumTitle: s.albumTitle,
+              isPlaying: s.isPlaying,
+              browser,
+              enabled: isSourceEnabled(s.sourceApp),
+              musicOnly,
+              filtered,
+            };
+          }),
         });
       } catch (err) {
         res.json({ ok: false, error: err.message });
@@ -2843,6 +2902,8 @@ export function startSettingsServer(options = {}) {
           result = removeSource(id);
         } else if (action === 'toggle') {
           result = setSourceEnabled(id, enabled === true);
+        } else if (action === 'musiconly') {
+          result = setSourceMusicOnly(id, enabled === true);
         } else {
           return res.json({ ok: false, error: 'Ação desconhecida.' });
         }
